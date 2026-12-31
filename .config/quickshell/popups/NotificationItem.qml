@@ -13,7 +13,7 @@ Rectangle {
   
   height: contentLayout.height + 20
   
-  color: Qt.alpha(Colors.notif_popup_bg, Colors.isDark ? 0.8 : 0.7)
+  color: Colors.notif_popup_bg
 
   radius: 8
   border.width: 1
@@ -33,6 +33,7 @@ Rectangle {
       Layout.fillWidth: true
       
       Text {
+        font.family: Theme.font
         text: notification.appName || "Notification"
         color: Colors.notif_popup_app_name
         font.pixelSize: 12
@@ -47,6 +48,7 @@ Rectangle {
         radius: 3
         
         Text {
+          font.family: Theme.font
           anchors.centerIn: parent
           text: "×"
           color: Colors.notif_popup_close_icon
@@ -64,6 +66,7 @@ Rectangle {
     }
     
     Text {
+      font.family: Theme.font
       text: notification.summary || ""
       color: Colors.notif_popup_summary
       font.pixelSize: 14
@@ -73,6 +76,7 @@ Rectangle {
     }
     
     Text {
+      font.family: Theme.font
       text: notification.body || ""
       color: Colors.notif_popup_body
       font.pixelSize: 12
@@ -110,6 +114,7 @@ Rectangle {
           Behavior on color { ColorAnimation { duration: 150 } }
 
           Text {
+            font.family: Theme.font
             id: actionText
             anchors.centerIn: parent
             text: modelData.text || "Action"

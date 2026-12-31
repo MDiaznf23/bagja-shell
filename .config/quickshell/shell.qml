@@ -39,7 +39,7 @@ ShellRoot {
     property var notificationsMonitor: notificationServer.notifications
     onNotificationsMonitorChanged: {
       if (notificationServer.notifications.length > 0) {
-        if (!isNotificationPopupVisible && !isPanelVisible && !isNotificationPanelVisible && !dndEnabled) {
+        if (!isNotificationPopupVisible && !isNotificationPanelVisible && !dndEnabled) {
           isNotificationPopupVisible = true
         }
       } 
@@ -178,6 +178,16 @@ ShellRoot {
     }
   }
 
+  // Hanya satu panel dari top bar yang terbuka. Membuka yang satu menutup yang
+  // lain; diklik lagi saat masih menutup, panelnya langsung terbuka kembali.
+  function openOnly(panel, closeTimer, flag) {
+    closeAllPanels()
+    closeSecondaryPanels()
+    closeTimer.stop()
+    if (panel.visible) panel.isShowing = true
+    else flag()
+  }
+
   function closeSecondaryPanels() {
     if (isOSDPopupVisible) {
       osdPopup.isShowing = false
@@ -258,7 +268,7 @@ ShellRoot {
 
   Timer {
     id: workspaceOverviewCloseTimer
-    interval: 300
+    interval: 330
     onTriggered: isWorkspaceOverviewVisible = false
   }
 
@@ -274,7 +284,7 @@ ShellRoot {
   // Timer
   Timer {
       id: snapshotSessionCloseTimer
-      interval: 300
+      interval: 330
       onTriggered: isSnapshotSessionVisible = false
   }
 
@@ -290,7 +300,7 @@ ShellRoot {
 
   Timer {
     id: notifCloseTimer
-    interval: 300
+    interval: 330
     onTriggered: isNotificationPopupVisible = false
   }
   
@@ -304,53 +314,45 @@ ShellRoot {
       isMenuOpen: isMenuVisible
       anyPanelOpen: isPanelVisible || isWifiPanelVisible || isBluetoothPanelVisible || isAudioPanelVisible || isNotificationPanelVisible || isClipboardPanelVisible
       onToggleClicked: {
-        if (isDashboardVisible) {
-          dashboard.isShowing = false        
-          dashboardCloseTimer.start()       
-        } 
-        else {
-          closeAllPanels()
-          isDashboardVisible = true          
+        if (isDashboardVisible && dashboard.isShowing) {
+          dashboard.isShowing = false
+          dashboardCloseTimer.start()
+        } else {
+          openOnly(dashboard, dashboardCloseTimer, () => isDashboardVisible = true)
         }
       }
       onMenuClicked: {
-        if (isMenuVisible) {
+        if (isMenuVisible && appMenu.isShowing) {
           appMenu.isShowing = false
           menuCloseTimer.start()
-        } 
-        else {
-          closeAllPanels()
-          isMenuVisible = true
+        } else {
+          openOnly(appMenu, menuCloseTimer, () => isMenuVisible = true)
         }
       }
 
       onClipboardClicked: {
-        if (isClipboardPanelVisible) {
+        if (isClipboardPanelVisible && clipboardPanel.isShowing) {
           clipboardPanel.isShowing = false
           clipboardCloseTimer.start()
         } else {
-          closeSecondaryPanels()
-          isClipboardPanelVisible = true
+          openOnly(clipboardPanel, clipboardCloseTimer, () => isClipboardPanelVisible = true)
         }
       }
       onPanelClicked: {
-        if (isPanelVisible) {
+        if (isPanelVisible && panelSettings.isShowing) {
           panelSettings.isShowing = false
-          panelCloseTimer.start()   
+          panelCloseTimer.start()
         } else {
-          closeSecondaryPanels()
-          isNotificationPopupVisible = false
-          isPanelVisible = true
+          openOnly(panelSettings, panelCloseTimer, () => isPanelVisible = true)
         }
       }
       onNotificationClicked: {
-        if (isNotificationPanelVisible) {
+        if (isNotificationPanelVisible && notificationPanel.isShowing) {
           notificationPanel.isShowing = false
           notificationPanelCloseTimer.start()
         } else {
-          closeSecondaryPanels()
           isNotificationPopupVisible = false
-          isNotificationPanelVisible = true
+          openOnly(notificationPanel, notificationPanelCloseTimer, () => isNotificationPanelVisible = true)
         }
       }
     }
@@ -394,7 +396,7 @@ ShellRoot {
 
   Timer {
     id: menuCloseTimer
-    interval: 300
+    interval: 330
     onTriggered: isMenuVisible = false
   }
 
@@ -414,7 +416,7 @@ ShellRoot {
 
   Timer {
     id: shellSettingsCloseTimer
-    interval: 300
+    interval: 330
     onTriggered: isShellSettingsVisible = false
   }
 
@@ -430,7 +432,7 @@ ShellRoot {
 
   Timer {
     id: dashboardCloseTimer
-    interval: 300
+    interval: 330
     onTriggered: isDashboardVisible = false
   }
 
@@ -445,7 +447,7 @@ ShellRoot {
 
   Timer {
     id: panelCloseTimer
-    interval: 300
+    interval: 330
     onTriggered: isPanelVisible = false
   }
 
@@ -474,7 +476,7 @@ ShellRoot {
 
   Timer {
     id: notificationPanelCloseTimer
-    interval: 300
+    interval: 330
     onTriggered: isNotificationPanelVisible = false
   }
 
@@ -482,6 +484,8 @@ ShellRoot {
     id: notificationPanel
     visible: isNotificationPanelVisible
     notifServer: notificationServer
+    dndActive: dndEnabled
+    onDndToggled: dndEnabled = !dndEnabled
     onRequestClose: {
       notificationPanel.isShowing = false
       notificationPanelCloseTimer.start()
@@ -490,7 +494,7 @@ ShellRoot {
 
   Timer {
     id: wallpaperCloseTimer
-    interval: 300
+    interval: 330
     onTriggered: isWallpaperPickerVisible = false
   }
 
@@ -506,7 +510,7 @@ ShellRoot {
 
   Timer {
     id: clipboardCloseTimer
-    interval: 300
+    interval: 330
     onTriggered: isClipboardPanelVisible = false
   }
 
@@ -521,7 +525,7 @@ ShellRoot {
 
   Timer {
     id: closeDelayTimer
-    interval: 300
+    interval: 330
     onTriggered: isAppLauncherVisible = false
   }
   
@@ -541,7 +545,7 @@ ShellRoot {
 
   Timer {
     id: osdCloseTimer
-    interval: 300
+    interval: 330
     onTriggered: isOSDPopupVisible = false
   }
 
@@ -555,14 +559,15 @@ ShellRoot {
   NotificationPopup {
     id: notificationPopup
     notificationServer: notificationServer
-    blockingPanelOpen: isPanelVisible || isNotificationPanelVisible 
-    shiftDownPanelOpen: isBluetoothPanelVisible || isWifiPanelVisible || isAudioPanelVisible || isClipboardPanelVisible || isWallpaperPickerVisible
+    blockingPanelOpen: isNotificationPanelVisible
+    shiftDownPanelOpen: isDashboardVisible || isPanelVisible || isBluetoothPanelVisible || isWifiPanelVisible || isAudioPanelVisible || isClipboardPanelVisible || isWallpaperPickerVisible
+    osdOpen: isOSDPopupVisible
     dndActive: dndEnabled
   }
 
   Timer {
     id: bluetoothCloseTimer
-    interval: 300
+    interval: 330
     onTriggered: isBluetoothPanelVisible = false
   }
 
@@ -577,7 +582,7 @@ ShellRoot {
 
   Timer {
     id: wifiCloseTimer
-    interval: 300
+    interval: 330
     onTriggered: isWifiPanelVisible = false
   }
 
@@ -592,7 +597,7 @@ ShellRoot {
 
   Timer {
     id: audioCloseTimer
-    interval: 300
+    interval: 330
     onTriggered: isAudioPanelVisible = false
   }
 
@@ -607,13 +612,13 @@ ShellRoot {
 
   Timer {
     id: powerMenuCloseTimer
-    interval: 300
+    interval: 330
     onTriggered: isPowerMenuVisible = false
   }
 
   Timer {
     id: powerMenuOpenTimer
-    interval: 310
+    interval: 340
     onTriggered: isPowerMenuVisible = true
   }
 

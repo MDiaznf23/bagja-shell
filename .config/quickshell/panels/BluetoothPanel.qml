@@ -5,13 +5,14 @@ import Quickshell.Wayland
 import Qt5Compat.GraphicalEffects
 import Quickshell.Bluetooth
 import "../services"
+import "../components"
 import ".."
 
 PanelWindow {
   id: root
 
-  implicitWidth: 280
-  implicitHeight: 320
+  implicitWidth: 320
+  implicitHeight: 380
 
   property bool isShowing: false
   property string toastMsg: ""
@@ -48,7 +49,7 @@ PanelWindow {
   }
 
   margins {
-    top: 28
+    top: Theme.barHeight - 1
   }
 
   color: "transparent"
@@ -64,69 +65,36 @@ PanelWindow {
     onClicked: root.requestClose()
   }
 
-  Rectangle {
+  AttachedPanel {
     id: mainRect
+    side: "topRight"
+    open: root.isShowing
+    originX: x
+    originY: Theme.barHeight - 1
+    screenW: root.width
+    screenH: root.height + Theme.barHeight - 1
     width: root.implicitWidth
     height: root.implicitHeight
     anchors.top: parent.top
     anchors.right: parent.right
-    anchors.rightMargin: 13
-    color: "transparent"
+    anchors.rightMargin: Theme.sideWidth - 1
 
-    MouseArea {
+    Item {
       anchors.fill: parent
-      onClicked: {}
-    }
-
-    Rectangle {
-      id: topPatch
-      height: 12
-      gradient: Gradient {
-        orientation: Gradient.Horizontal 
-        GradientStop { position: 0.1; color: Colors.topbar_gradient5 }
-        GradientStop { position: 0.8; color: Colors.topbar_gradient6 }
-      }
-      anchors.top: parent.top
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.leftMargin: 12
-      z: 5
-    }
-
-    opacity: root.isShowing ? 1 : 0
-    Behavior on opacity {
-      NumberAnimation { duration: 250; easing.type: Easing.OutCubic }
-    }
-
-    transform: Translate {
-      y: root.isShowing ? 0 : -(root.implicitHeight + 50)
-      Behavior on y {
-        NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
-      }
-    }
-
-    Rectangle {
-      anchors.fill: parent
-      anchors.leftMargin: 12
-      anchors.bottomMargin: 12
-      gradient: Gradient {
-        orientation: Gradient.Horizontal 
-        GradientStop { position: 0.1; color: Colors.topbar_gradient5 }
-        GradientStop { position: 0.8; color: Colors.topbar_gradient6 }
-      }
-      radius: 10
-      border.color: Colors.outline_variant
-      border.width: 2
 
       ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 12
+        anchors.leftMargin: Theme.pad
+        anchors.rightMargin: Theme.padBar
+        anchors.topMargin: Theme.padTop
+        anchors.bottomMargin: Theme.pad
         spacing: 10
 
         RowLayout {
           Layout.fillWidth: true
 
           Text {
+            font.family: Theme.font
             text: "Bluetooth"
             color: Colors.header_title 
             font.pixelSize: 14
@@ -166,6 +134,7 @@ PanelWindow {
             color: closeArea.containsMouse ? Colors.close_btn_hovered : "transparent"
             radius: 4
             Text {
+              font.family: Theme.font
               anchors.centerIn: parent
               text: "✕"
               color: Colors.close_btn_icon
@@ -187,6 +156,7 @@ PanelWindow {
         }
 
         Text {
+          font.family: Theme.font
           visible: !BluetoothService.available
           text: "No adapter Bluetooth"
           color: Colors.text_variant1
@@ -195,6 +165,7 @@ PanelWindow {
         }
 
         Text {
+          font.family: Theme.font
           visible: BluetoothService.available && !BluetoothService.enabled
           text: "Bluetooth is off"
           color: Colors.text_variant1
@@ -212,6 +183,7 @@ PanelWindow {
           model: BluetoothService.allDevices
 
           Text {
+            font.family: Theme.font
             anchors.centerIn: parent
             text: "No devices"
             color: Colors.text_variant1
@@ -230,7 +202,7 @@ PanelWindow {
             width: deviceList.width
             height: 55
             color: deviceArea.containsMouse 
-            ? Colors.isDark ? Colors.bt_device_item_hovered : Qt.alpha(Colors.bt_device_item_hovered, 0.3) 
+            ? Colors.bt_device_item_hovered 
             : Colors.bt_device_item_bg
             radius: 6
 
@@ -243,6 +215,7 @@ PanelWindow {
               spacing: 8
 
               Text {
+                font.family: Theme.iconFont
                 Layout.alignment: Qt.AlignVCenter
                 topPadding: -2
                 text: {
@@ -263,6 +236,7 @@ PanelWindow {
                 spacing: 2
 
                 Text {
+                  font.family: Theme.font
                   text: deviceItem.modelData.name
                   color: Colors.bt_device_name
                   font.pixelSize: 12
@@ -272,6 +246,7 @@ PanelWindow {
 
                 // ── Teks Status Gabungan (Pintar) ──
                 Text {
+                  font.family: Theme.font
                   visible: deviceItem.isProcessing || deviceItem.isConnected || deviceItem.modelData.paired
                   text: {
                     if (deviceItem.isProcessing) return deviceItem.isConnected ? "Disconnecting..." : "Connecting..."
@@ -284,7 +259,7 @@ PanelWindow {
                     : deviceItem.isConnected
                       ? Colors.bt_device_status_connected
                       : Colors.bt_device_status_paired
-                  font.pixelSize: 10
+                  font.pixelSize: 11
                 }
               }
 
@@ -299,6 +274,7 @@ PanelWindow {
                     : Colors.bt_device_toggle_inactive_bg
                 Behavior on color { ColorAnimation { duration: 150 } }
                 Text {
+                  font.family: Theme.font
                   anchors.centerIn: parent
                   text: deviceItem.isProcessing ? "..." : (deviceItem.isConnected ? "On" : "Off")
                   color: deviceItem.isProcessing
@@ -306,7 +282,7 @@ PanelWindow {
                     : deviceItem.isConnected
                       ? Colors.bt_device_toggle_active_text
                       : Colors.bt_device_toggle_inactive_text
-                  font.pixelSize: 10
+                  font.pixelSize: 11
                   font.bold: true
                 }
               } 
@@ -346,7 +322,7 @@ PanelWindow {
         radius: 16
         
         color: Colors.toast_bg
-        border.color: root.isToastError ? "#FF5252" : Colors.toast_border
+        border.color: root.isToastError ? Colors.error : Colors.toast_border
         border.width: 1
         
         opacity: root.showToast ? 1 : 0
@@ -354,6 +330,7 @@ PanelWindow {
         Behavior on opacity { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
 
         Text {
+          font.family: Theme.font
           id: toastLabel
           anchors.centerIn: parent
           width: Math.min(implicitWidth, parent.width - 32)
@@ -370,109 +347,8 @@ PanelWindow {
           onTriggered: root.showToast = false
         }
       }
-      Rectangle {
-        id: rightPatch
-        width: 12
-        height: parent.height
-        color: Colors.rightbar_gradient1 
-        anchors.right: parent.right
-        anchors.rightMargin: -2
-        z: 5
-      }
 
-      Canvas {
-        id: rightWing
-        width: 14; height: 14
-        anchors.bottom: parent.bottom
-        anchors.right: parent.right
-        anchors.bottomMargin: -12
-        anchors.rightMargin: 0
-        z: 10
-        onPaint: {
-          var ctx = getContext("2d")
-          ctx.reset()
-          ctx.fillStyle = Colors.rightbar_gradient1 
-          ctx.beginPath()
-          ctx.moveTo(0, 0)
-          ctx.lineTo(0, 2)
-          ctx.arc(0, 14, 12, Math.PI / 2, 0, false)
-          ctx.lineTo(12, 14)
-          ctx.lineTo(14, 14)
-          ctx.lineTo(14, 0)
-          ctx.closePath()
-          ctx.fill()
-        }
-      }
-
-      Canvas {
-        id: rightWing1
-        width: 14; height: 14
-        anchors.bottom: parent.bottom
-        anchors.right: parent.right
-        anchors.bottomMargin: -12
-        anchors.rightMargin: 0
-        z: 10
-        onPaint: {
-          var ctx = getContext("2d")
-          ctx.reset()
-          ctx.fillStyle = Colors.outline_variant
-          ctx.beginPath()
-          ctx.moveTo(0, 0)
-          ctx.lineTo(0, 2)
-          ctx.arc(0, 14, 12, Math.PI / 2, 0, false)
-          ctx.lineTo(12, 14)
-          ctx.lineTo(14, 14)
-          ctx.arc(0, 14, 14, 0, Math.PI / 2, true)
-          ctx.closePath()
-          ctx.fill()
-        }
-      }
     }
 
-    Canvas {
-      id: leftWing
-      width: 14; height: 14
-      anchors.top: parent.top
-      anchors.left: parent.left
-      anchors.leftMargin: 0
-      z: 10
-      onPaint: {
-        var ctx = getContext("2d")
-        ctx.reset()
-        ctx.fillStyle = Colors.topbar_gradient5 
-        ctx.beginPath()
-        ctx.moveTo(0, 0)
-        ctx.lineTo(0, 2)
-        ctx.arc(0, 14, 12, Math.PI / 2, 0, false)
-        ctx.lineTo(12, 14)
-        ctx.lineTo(14, 14)
-        ctx.lineTo(14, 0)
-        ctx.closePath()
-        ctx.fill()
-      }
-    }
-
-    Canvas {
-      id: leftWing1
-      width: 14; height: 14
-      anchors.top: parent.top
-      anchors.left: parent.left
-      anchors.leftMargin: 0
-      z: 10
-      onPaint: {
-        var ctx = getContext("2d")
-        ctx.reset()
-        ctx.fillStyle = Colors.outline_variant
-        ctx.beginPath()
-        ctx.moveTo(0, 0)
-        ctx.lineTo(0, 2)
-        ctx.arc(0, 14, 12, Math.PI / 2, 0, false)
-        ctx.lineTo(12, 14)
-        ctx.lineTo(14, 14)
-        ctx.arc(0, 14, 14, 0, Math.PI / 2, true)
-        ctx.closePath()
-        ctx.fill()
-      }
-    }
   }
 }

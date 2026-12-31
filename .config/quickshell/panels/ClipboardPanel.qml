@@ -4,13 +4,14 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import "../services"
+import "../components"
 import ".."
 
 PanelWindow {
   id: root
 
-  implicitWidth: 280
-  implicitHeight: 360
+  implicitWidth: 320
+  implicitHeight: 420
 
   property bool isShowing: false
   property var clipItems: []
@@ -110,7 +111,7 @@ PanelWindow {
   }
 
   margins {
-    top: 28
+    top: Theme.barHeight - 1
   }
 
   color: "transparent"
@@ -126,65 +127,29 @@ PanelWindow {
     onClicked: root.requestClose()
   }
 
-  Rectangle {
+  AttachedPanel {
     id: mainRect
+    side: "topRight"
+    open: root.isShowing
+    originX: x
+    originY: Theme.barHeight - 1
+    screenW: root.width
+    screenH: root.height + Theme.barHeight - 1
     width: root.implicitWidth
     height: root.implicitHeight
     anchors.top: parent.top
     anchors.right: parent.right
-    anchors.rightMargin: 13
-    color: "transparent"
+    anchors.rightMargin: Theme.sideWidth - 1
 
-    MouseArea {
+    Item {
       anchors.fill: parent
-      onClicked: {}
-    }
-
-    Rectangle {
-      id: topPatch
-      height: 12
-      antialiasing: true
-      layer.enabled: true
-      gradient: Gradient {
-        orientation: Gradient.Horizontal
-        GradientStop { position: 0.1; color: Colors.topbar_gradient5 }
-        GradientStop { position: 0.99; color: Colors.topbar_gradient6 }
-      }
-      anchors.top: parent.top
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.leftMargin: 12
-      z: 5
-    }
-
-    opacity: root.isShowing ? 1 : 0
-    Behavior on opacity {
-      NumberAnimation { duration: 250; easing.type: Easing.OutCubic }
-    }
-
-    transform: Translate {
-      y: root.isShowing ? 0 : -(root.implicitHeight + 50)
-      Behavior on y {
-        NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
-      }
-    }
-
-    Rectangle {
-      anchors.fill: parent
-      anchors.leftMargin: 12
-      anchors.bottomMargin: 12
-      gradient: Gradient {
-        orientation: Gradient.Horizontal
-        GradientStop { position: 0.1; color: Colors.topbar_gradient5 }
-        GradientStop { position: 0.99; color: Colors.topbar_gradient6 }
-      }
-      radius: 12
-      border.color: Colors.outline_variant
-      border.width: 2
 
       ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 12
+        anchors.leftMargin: Theme.pad
+        anchors.rightMargin: Theme.padBar
+        anchors.topMargin: Theme.padTop
+        anchors.bottomMargin: Theme.pad
         spacing: 10
 
         // Header
@@ -196,6 +161,7 @@ PanelWindow {
             Layout.fillWidth: true
 
             Text {
+              font.family: Theme.font
               text: "Clipboard"
               color: Colors.text_variant1
               font.pixelSize: 14
@@ -217,7 +183,7 @@ PanelWindow {
               text: "󰃢"
               color: Colors.text
               font.pixelSize: 13
-              font.family: "JetBrainsMono Nerd Font"
+              font.family: Theme.iconFont
             }
 
             MouseArea {
@@ -237,6 +203,7 @@ PanelWindow {
             radius: 4
 
             Text {
+              font.family: Theme.font
               anchors.centerIn: parent
               text: "✕"
               color: Colors.close_btn_icon
@@ -270,6 +237,7 @@ PanelWindow {
           model: root.clipItems
 
           Text {
+            font.family: Theme.font
             anchors.centerIn: parent
             text: listProcess.running ? "Loading..." : "Clipboard kosong"
             color: Colors.text
@@ -314,6 +282,7 @@ PanelWindow {
               spacing: 8
 
               Text {
+                font.family: Theme.font
                 text: clipItem.modelData.preview
                 color: Colors.clipboard_item_text
                 font.pixelSize: 11
@@ -335,7 +304,7 @@ PanelWindow {
                   text: "󰆏"
                   color: parent.isHovered ? Colors.clipboard_copy_icon : Colors.clipboard_copy_icon_normal
                   font.pixelSize: 12
-                  font.family: "JetBrainsMono Nerd Font"
+                  font.family: Theme.iconFont
                 }
               }
 
@@ -354,7 +323,7 @@ PanelWindow {
                   text: "󰅖"
                   color: deleteRect.isHovered ? Colors.error_on : Colors.clipboard_delete_icon_normal
                   font.pixelSize: 11
-                  font.family: "JetBrainsMono Nerd Font"
+                  font.family: Theme.iconFont
                 }
               }
             }
@@ -362,87 +331,7 @@ PanelWindow {
         }
       }
 
-      Rectangle {
-        id: rightPatch
-        width: 12
-        height: parent.height
-        color: Colors.rightbar_gradient1 
-        anchors.right: parent.right
-        anchors.rightMargin: -2
-        z: 5
-      }
-
-      Canvas {
-        width: 14; height: 14
-        anchors.bottom: parent.bottom
-        anchors.right: parent.right
-        anchors.bottomMargin: -12
-        z: 10
-        onPaint: {
-          var ctx = getContext("2d")
-          ctx.reset()
-          ctx.fillStyle = Colors.rightbar_gradient1
-          ctx.beginPath()
-          ctx.moveTo(0, 0); ctx.lineTo(0, 2)
-          ctx.arc(0, 14, 12, Math.PI / 2, 0, false)
-          ctx.lineTo(12, 14); ctx.lineTo(14, 14); ctx.lineTo(14, 0)
-          ctx.closePath(); ctx.fill()
-        }
-      }
-
-      Canvas {
-        width: 14; height: 14
-        anchors.bottom: parent.bottom
-        anchors.right: parent.right
-        anchors.bottomMargin: -12
-        z: 10
-        onPaint: {
-          var ctx = getContext("2d")
-          ctx.reset()
-          ctx.fillStyle = Colors.outline_variant
-          ctx.beginPath()
-          ctx.moveTo(0, 0); ctx.lineTo(0, 2)
-          ctx.arc(0, 14, 12, Math.PI / 2, 0, false)
-          ctx.lineTo(12, 14); ctx.lineTo(14, 14)
-          ctx.arc(0, 14, 14, 0, Math.PI / 2, true)
-          ctx.closePath(); ctx.fill()
-        }
-      }
     }
 
-    Canvas {
-      width: 14; height: 14
-      anchors.top: parent.top
-      anchors.left: parent.left
-      z: 10
-      onPaint: {
-        var ctx = getContext("2d")
-        ctx.reset()
-        ctx.fillStyle = Colors.topbar_gradient5
-        ctx.beginPath()
-        ctx.moveTo(0, 0); ctx.lineTo(0, 2)
-        ctx.arc(0, 14, 12, Math.PI / 2, 0, false)
-        ctx.lineTo(12, 14); ctx.lineTo(14, 14); ctx.lineTo(14, 0)
-        ctx.closePath(); ctx.fill()
-      }
-    }
-
-    Canvas {
-      width: 14; height: 14
-      anchors.top: parent.top
-      anchors.left: parent.left
-      z: 10
-      onPaint: {
-        var ctx = getContext("2d")
-        ctx.reset()
-        ctx.fillStyle = Colors.outline_variant
-        ctx.beginPath()
-        ctx.moveTo(0, 0); ctx.lineTo(0, 2)
-        ctx.arc(0, 14, 12, Math.PI / 2, 0, false)
-        ctx.lineTo(12, 14); ctx.lineTo(14, 14)
-        ctx.arc(0, 14, 14, 0, Math.PI / 2, true)
-        ctx.closePath(); ctx.fill()
-      }
-    }
   }
 }

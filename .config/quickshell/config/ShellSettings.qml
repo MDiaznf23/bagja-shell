@@ -1,6 +1,7 @@
 import QtQuick
 import QtQuick.Layouts
 import Quickshell
+import Quickshell.Widgets
 import Quickshell.Io
 import QtQuick.Controls
 import ".."
@@ -40,14 +41,17 @@ FloatingWindow {
     id: panel
     Keys.onEscapePressed: root.requestClose()
     anchors.fill: parent
-    gradient: Gradient {
-      orientation: Gradient.Horizontal
-      GradientStop { position: 0.1; color: Colors.background }
-      GradientStop { position: 0.99; color: Colors.background_variant1 }
+    color: "transparent"
+
+    BezelFill {
+      anchors.fill: parent
+      // Ini jendela biasa: sudutnya dibulatkan oleh niri/Hyprland,
+      // jadi isinya harus penuh sampai tepi supaya tidak ada celah.
+      screenW: root.width
+      screenH: root.height
     }
-    radius: 16
     border.color: Colors.outline_variant
-    border.width: 2
+    border.width: 0
     opacity: root.isShowing ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
 
@@ -60,33 +64,15 @@ FloatingWindow {
         Layout.preferredWidth: 160
         Layout.fillHeight: true
         color: Colors.settings_sidebar_bg
-        radius: 16
-        border.width: 2 
-        border.color: Colors.outline_variant
 
         Rectangle {
-          anchors.top: parent.top
-          anchors.bottom: parent.bottom
-          anchors.right: parent.right
-          width: 16
-          color: parent.color 
+          anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
+          width: 1
+          color: Theme.line
         }
 
-        Rectangle {
-          anchors.top: parent.top
-          anchors.right: parent.right
-          height: 2
-          width: 16
-          color: Colors.outline_variant
-        }
 
-        Rectangle {
-          anchors.bottom: parent.bottom
-          anchors.right: parent.right
-          height: 2
-          width: 16
-          color: Colors.outline_variant
-        }
+
 
         ColumnLayout {
           anchors.fill: parent
@@ -98,6 +84,7 @@ FloatingWindow {
             height: 48
             color: "transparent"
             Text {
+              font.family: Theme.font
               anchors.left: parent.left
               anchors.leftMargin: 16
               anchors.verticalCenter: parent.verticalCenter
@@ -141,7 +128,7 @@ FloatingWindow {
                 color: root.activeTab === modelData.label
                   ? Colors.settings_tab_active_bg
                   : tabHover.containsMouse
-                    ? Qt.alpha(Colors.settings_tab_hovered_bg, 0.5)
+                    ? Colors.settings_tab_hovered_bg
                     : "transparent"
                 Behavior on color { ColorAnimation { duration: 120 } }
 
@@ -160,6 +147,7 @@ FloatingWindow {
                   }
 
                   Text {
+                    font.family: Theme.font
                     text: modelData.label
                     font.pixelSize: 12
                     font.bold: root.activeTab === modelData.label
@@ -203,6 +191,7 @@ FloatingWindow {
             anchors.rightMargin: 16
 
             Text {
+              font.family: Theme.font
               text: root.activeTab
               color: Colors.text_variant1
               font.pixelSize: 13
@@ -262,8 +251,8 @@ FloatingWindow {
             ColumnLayout {
               spacing: 2
               Layout.fillWidth: true
-              Text { text: "Color Engine"; color: Colors.text; font.pixelSize: 12; font.bold: true }
-              Text { text: "Wallpaper color extraction engine"; color: Colors.text_variant1; font.pixelSize: 10 }
+              Text { font.family: Theme.font; text: "Color Engine"; color: Colors.text; font.pixelSize: 12; font.bold: true }
+              Text { font.family: Theme.font; text: "Wallpaper color extraction engine"; color: Colors.text_variant1; font.pixelSize: 11 }
             }
 
             Item { Layout.fillWidth: true }
@@ -283,9 +272,10 @@ FloatingWindow {
                 spacing: 4
 
                 Text {
+                  font.family: Theme.font
                   text: StateGlobals.colorEngine
                   color: Colors.text
-                  font.pixelSize: 10
+                  font.pixelSize: 11
                   Layout.fillWidth: true
                   Layout.alignment: Qt.AlignVCenter
                 }
@@ -338,9 +328,10 @@ FloatingWindow {
                       Behavior on color { ColorAnimation { duration: 100 } }
 
                       Text {
+                        font.family: Theme.font
                         anchors.centerIn: parent
                         text: modelData
-                        font.pixelSize: 10
+                        font.pixelSize: 11
                         font.bold: StateGlobals.colorEngine === modelData
                         color: StateGlobals.colorEngine === modelData
                           ? Colors.variant_active_text : Colors.text
@@ -392,15 +383,17 @@ FloatingWindow {
               }
 
               Text {
+                font.family: Theme.font
                 text: "Color Variant"
                 color: Colors.text
                 font.pixelSize: 12
                 font.bold: true
               }
               Text {
+                font.family: Theme.font
                 text: "Material You color scheme variant"
                 color: Colors.text_variant1
-                font.pixelSize: 10
+                font.pixelSize: 11
               }
             }
           }
@@ -430,9 +423,10 @@ FloatingWindow {
                 Behavior on color { ColorAnimation { duration: 120 } }
 
                 Text {
+                  font.family: Theme.font
                   anchors.centerIn: parent
                   text: modelData
-                  font.pixelSize: 9
+                  font.pixelSize: 11
                   font.bold: variantGrid.currentVariant === modelData
                   color: variantGrid.currentVariant === modelData
                     ? Colors.variant_active_text : Colors.variant_inactive_text
@@ -550,8 +544,8 @@ FloatingWindow {
                 ColumnLayout {
                   spacing: 2
                   Layout.fillWidth: true
-                  Text { text: "Mode"; color: Colors.text; font.pixelSize: 12; font.bold: true }
-                  Text { text: "Color scheme mode"; color: Colors.text_variant1; font.pixelSize: 10 }
+                  Text { font.family: Theme.font; text: "Mode"; color: Colors.text; font.pixelSize: 12; font.bold: true }
+                  Text { font.family: Theme.font; text: "Color scheme mode"; color: Colors.text_variant1; font.pixelSize: 11 }
                 }
 
                 Item { Layout.fillWidth: true }
@@ -569,9 +563,10 @@ FloatingWindow {
                       Behavior on color { ColorAnimation { duration: 120 } }
 
                       Text {
+                        font.family: Theme.font
                         anchors.centerIn: parent
                         text: modelData
-                        font.pixelSize: 9
+                        font.pixelSize: 11
                         font.bold: modeRow.currentMode === modelData
                         color: modeRow.currentMode === modelData
                           ? Colors.mode_selector_active_text : Colors.mode_selector_inactive_text
@@ -601,13 +596,14 @@ FloatingWindow {
                 ColumnLayout {
                   spacing: 2
                   Layout.fillWidth: true
-                  Text { text: "Brightness Threshold"; color: Colors.text; font.pixelSize: 12; font.bold: true }
-                  Text { text: "Threshold for light/dark detection"; color: Colors.text_variant1; font.pixelSize: 10 }
+                  Text { font.family: Theme.font; text: "Brightness Threshold"; color: Colors.text; font.pixelSize: 12; font.bold: true }
+                  Text { font.family: Theme.font; text: "Threshold for light/dark detection"; color: Colors.text_variant1; font.pixelSize: 11 }
                 }
 
                 Item { Layout.fillWidth: true }
 
                 Text {
+                  font.family: Theme.font
                   text: brightnessSlider.value.toString()
                   color: Colors.text
                   font.pixelSize: 11
@@ -640,13 +636,14 @@ FloatingWindow {
                 ColumnLayout {
                   spacing: 2
                   Layout.fillWidth: true
-                  Text { text: "Bin Size"; color: Colors.text; font.pixelSize: 12; font.bold: true }
-                  Text { text: "Color quantization bin size"; color: Colors.text_variant1; font.pixelSize: 10 }
+                  Text { font.family: Theme.font; text: "Bin Size"; color: Colors.text; font.pixelSize: 12; font.bold: true }
+                  Text { font.family: Theme.font; text: "Color quantization bin size"; color: Colors.text_variant1; font.pixelSize: 11 }
                 }
 
                 Item { Layout.fillWidth: true }
 
                 Text {
+                  font.family: Theme.font
                   text: binSizeSlider.value.toString()
                   color: Colors.text
                   font.pixelSize: 11
@@ -681,13 +678,14 @@ FloatingWindow {
                 ColumnLayout {
                   spacing: 2
                   Layout.fillWidth: true
-                  Text { text: "Delta Min"; color: Colors.text; font.pixelSize: 12; font.bold: true }
-                  Text { text: "Minimum color distance"; color: Colors.text_variant1; font.pixelSize: 10 }
+                  Text { font.family: Theme.font; text: "Delta Min"; color: Colors.text; font.pixelSize: 12; font.bold: true }
+                  Text { font.family: Theme.font; text: "Minimum color distance"; color: Colors.text_variant1; font.pixelSize: 11 }
                 }
 
                 Item { Layout.fillWidth: true }
 
                 Text {
+                  font.family: Theme.font
                   text: deltaMinSlider.value.toFixed(1)
                   color: Colors.text
                   font.pixelSize: 11
@@ -732,7 +730,7 @@ FloatingWindow {
           Layout.leftMargin: 20
           spacing: 10
 
-          property string fetchStatusText: "Memuat catalog…"
+          property string fetchStatusText: "Loading catalog…"
           property string currentThemeName: ""
           property var pendingChecks: []
           readonly property string scriptsDir: Quickshell.shellDir + "/scripts"
@@ -740,7 +738,7 @@ FloatingWindow {
           readonly property string currentThemeFile: Quickshell.env("HOME") + "/.cache/quickshell/current-theme"
 
           function refreshCatalog() {
-            fetchStatusText = "Mengambil catalog…"
+            fetchStatusText = "Fetching catalog…"
             fetchCatalogProcess.running = false
             fetchCatalogProcess.running = true
           }
@@ -800,13 +798,13 @@ FloatingWindow {
               onStreamFinished: {
                 var result = this.text.trim()
                 if (result === "OK") {
-                  themesTab.fetchStatusText = "Catalog terbaru"
+                  themesTab.fetchStatusText = "Catalog is up to date"
                   catalogFile.reload()
                 } else if (result === "STALE") {
-                  themesTab.fetchStatusText = "Gagal update, pakai cache lama"
+                  themesTab.fetchStatusText = "Could not update, showing the saved catalog"
                   catalogFile.reload()
                 } else {
-                  themesTab.fetchStatusText = "Gagal ambil catalog & belum ada cache"
+                  themesTab.fetchStatusText = "Could not load the catalog"
                 }
               }
             }
@@ -871,7 +869,7 @@ FloatingWindow {
                 }
                 themesTab.checkAllStatuses()
               } catch (e) {
-                themesTab.fetchStatusText = "Format catalog.json tidak valid"
+                themesTab.fetchStatusText = "catalog.json is not valid"
               }
             }
           }
@@ -882,8 +880,8 @@ FloatingWindow {
             ColumnLayout {
               spacing: 2
               Layout.fillWidth: true
-              Text { text: "Ricing Catalog"; color: Colors.text; font.pixelSize: 12; font.bold: true }
-              Text { text: themesTab.fetchStatusText; color: Colors.text_variant1; font.pixelSize: 10 }
+              Text { font.family: Theme.font; text: "Ricing Catalog"; color: Colors.text; font.pixelSize: 12; font.bold: true }
+              Text { font.family: Theme.font; text: themesTab.fetchStatusText; color: Colors.text_variant1; font.pixelSize: 11 }
             }
             Item { Layout.fillWidth: true }
             Rectangle {
@@ -891,7 +889,7 @@ FloatingWindow {
               color: refreshHover.containsMouse ? Colors.variant_inactive_bg : "transparent"
               border.color: Colors.outline_variant
               border.width: 1
-              Text { anchors.centerIn: parent; text: "Refresh"; font.pixelSize: 10; color: Colors.text }
+              Text { font.family: Theme.font; anchors.centerIn: parent; text: "Refresh"; font.pixelSize: 11; color: Colors.text }
               MouseArea {
                 id: refreshHover
                 anchors.fill: parent
@@ -927,21 +925,23 @@ FloatingWindow {
 
                   Layout.fillWidth: true
                   Layout.preferredHeight: 84
-                  radius: 10
-                  color: themesTab.currentThemeName === name ? Colors.settings_tab_active_bg : Colors.settings_sidebar_bg
-                  border.color: Colors.outline_variant
+                  readonly property bool current: themesTab.currentThemeName === name
+                  radius: Theme.radiusCard
+                  color: Theme.card
+                  border.color: current ? Theme.accent : Theme.line
                   border.width: 1
 
                   RowLayout {
                     anchors.fill: parent
                     anchors.margins: 10
-                    spacing: 10
+                    anchors.rightMargin: 14
+                    spacing: 14
 
-                    Rectangle {
-                      width: 64; height: 64
-                      radius: 8
-                      color: Colors.variant_inactive_bg
-                      clip: true
+                    ClippingRectangle {
+                      Layout.preferredWidth: 64
+                      Layout.preferredHeight: 64
+                      radius: 10
+                      color: Theme.card
                       Image {
                         anchors.fill: parent
                         source: themeCard.preview
@@ -956,50 +956,48 @@ FloatingWindow {
 
                       RowLayout {
                         spacing: 6
-                        Text { text: themeCard.display_name; color: Colors.text; font.pixelSize: 12; font.bold: true }
-                        Text {
-                          visible: themesTab.currentThemeName === themeCard.name
-                          text: "• Active"
-                          color: Colors.settings_tab_active_text
-                          font.pixelSize: 9
-                        }
+                        Text { font.family: Theme.font; text: themeCard.display_name; color: Colors.text; font.pixelSize: 14; font.bold: true }
                       }
                       Text {
+                        font.family: Theme.font
                         text: themeCard.description
                         color: Colors.text_variant1
-                        font.pixelSize: 10
+                        font.pixelSize: 11
                         wrapMode: Text.WordWrap
                         Layout.fillWidth: true
                         maximumLineCount: 2
                         elide: Text.ElideRight
                       }
                       Text {
-                        text: themeCard.status === "not_installed" ? "Belum diinstall"
-                          : themeCard.status === "installed" ? "Terinstall"
-                          : themeCard.status === "update_available" ? "Ada update"
-                          : themeCard.status === "installing" ? "Menginstall…"
-                          : themeCard.status === "checking" ? "Mengecek…"
-                          : "Gagal, coba refresh"
-                        color: themeCard.status === "update_available" ? Colors.mode_selector_active_text : Colors.text_variant1
-                        font.pixelSize: 9
+                        font.family: Theme.font
+                        text: themeCard.status === "not_installed" ? "Not installed"
+                          : themeCard.status === "installed" ? "Installed"
+                          : themeCard.status === "update_available" ? "Update available"
+                          : themeCard.status === "installing" ? "Installing…"
+                          : themeCard.status === "checking" ? "Checking…"
+                          : "Failed, try again"
+                        color: themeCard.status === "update_available" ? Theme.accent : Colors.text_variant1
+                        font.pixelSize: 11
                       }
                     }
 
-                    ColumnLayout {
-                      spacing: 4
+                    RowLayout {
+                      spacing: 8
                       Layout.alignment: Qt.AlignVCenter
 
                       Rectangle {
-                        width: 90; height: 24
-                        radius: 6
-                        visible: themeCard.status === "not_installed" || themeCard.status === "update_available" || themeCard.status === "error"
-                        color: installHover.containsMouse ? Colors.variant_active_bg : Colors.variant_inactive_bg
-                        Behavior on color { ColorAnimation { duration: 100 } }
+                        implicitWidth: 92; implicitHeight: 30
+                        radius: 15
+                        visible: ["not_installed", "update_available", "error"].includes(themeCard.status)
+                        color: installHover.containsMouse ? Theme.accent : Qt.alpha(Theme.text, 0.10)
+                        Behavior on color { ColorAnimation { duration: Theme.durFast } }
                         Text {
                           anchors.centerIn: parent
-                          text: themeCard.status === "update_available" ? "Update" : "Install"
-                          font.pixelSize: 10
-                          color: Colors.text
+                          text: themeCard.status === "update_available" ? "Update" : themeCard.status === "error" ? "Retry" : "Install"
+                          font.family: Theme.font
+                          font.pixelSize: 12
+                          font.weight: Font.Medium
+                          color: installHover.containsMouse ? Theme.accentText : Theme.text
                         }
                         MouseArea {
                           id: installHover
@@ -1011,25 +1009,39 @@ FloatingWindow {
                       }
 
                       Rectangle {
-                        width: 90; height: 24
-                        radius: 6
-                        visible: themeCard.status === "installed" || themeCard.status === "update_available"
-                        color: themesTab.currentThemeName === themeCard.name
-                          ? Colors.variant_active_bg
-                          : (switchHover.containsMouse ? Colors.variant_active_bg : Colors.variant_inactive_bg)
-                        Behavior on color { ColorAnimation { duration: 100 } }
+                        implicitWidth: 92; implicitHeight: 30
+                        radius: 15
+                        visible: !themeCard.current && ["installed", "update_available"].includes(themeCard.status)
+                        color: switchHover.containsMouse ? Theme.accent : Qt.alpha(Theme.text, 0.10)
+                        Behavior on color { ColorAnimation { duration: Theme.durFast } }
                         Text {
                           anchors.centerIn: parent
-                          text: themesTab.currentThemeName === themeCard.name ? "Aktif" : "Switch"
-                          font.pixelSize: 10
-                          color: Colors.text
+                          text: "Switch"
+                          font.family: Theme.font
+                          font.pixelSize: 12
+                          font.weight: Font.Medium
+                          color: switchHover.containsMouse ? Theme.accentText : Theme.text
                         }
                         MouseArea {
                           id: switchHover
                           anchors.fill: parent
-                          hoverEnabled: themesTab.currentThemeName !== themeCard.name
+                          hoverEnabled: true
                           cursorShape: Qt.PointingHandCursor
-                          onClicked: if (themesTab.currentThemeName !== themeCard.name) themesTab.switchTheme(themeCard.name)
+                          onClicked: themesTab.switchTheme(themeCard.name)
+                        }
+                      }
+
+                      // Tema yang sedang dipakai
+                      Rectangle {
+                        visible: themeCard.current
+                        implicitWidth: 92; implicitHeight: 30
+                        radius: 15
+                        color: Theme.cardHover
+                        Row {
+                          anchors.centerIn: parent
+                          spacing: 7
+                          Rectangle { width: 7; height: 7; radius: 3.5; color: Theme.accent; anchors.verticalCenter: parent.verticalCenter }
+                          Text { text: "Active"; color: Theme.text; font.family: Theme.font; font.pixelSize: 12; font.weight: Font.DemiBold }
                         }
                       }
                     }
@@ -1056,6 +1068,7 @@ FloatingWindow {
             spacing: 4
 
             Text {
+              font.family: Theme.font
               text: "Bagja Shell"
               color: Colors.text
               font.pixelSize: 16
@@ -1064,6 +1077,7 @@ FloatingWindow {
             }
 
             Text {
+              font.family: Theme.font
               text: "One shell, every workflow"
               color: Colors.text_variant1
               font.pixelSize: 11
@@ -1078,6 +1092,7 @@ FloatingWindow {
             spacing: 4
 
             Text {
+              font.family: Theme.font
               text: "Description"
               color: Colors.text_variant1
               font.pixelSize: 11
@@ -1086,6 +1101,7 @@ FloatingWindow {
             }
 
             Text {
+              font.family: Theme.font
               text: `In Sundanese, "bagja" means happy. The idea is simple: your desktop should make you happy, and it should feel like yours.`
               color: Colors.text_variant1
               font.pixelSize: 11
@@ -1094,6 +1110,7 @@ FloatingWindow {
             }
 
             Text {
+              font.family: Theme.font
               text: `Bagja is one shell that hosts many complete desktop ricings. Each ricing has its own look, layout and compositor setup, and you can switch between them, or download new ones, from the Themes tab.`
               color: Colors.text_variant1
               font.pixelSize: 11
@@ -1102,6 +1119,7 @@ FloatingWindow {
             }
 
             Text {
+              font.family: Theme.font
               text: `It is built around one belief: the best workflow is the one that fits you today. Some days that is fast keyboard navigation, other days a fully clickable interface, and energy and memory change from day to day. Bagja supports both.`
               color: Colors.text_variant1
               font.pixelSize: 11
@@ -1124,6 +1142,7 @@ FloatingWindow {
                 Layout.alignment: Qt.AlignTop
 
                 Text {
+                  font.family: Theme.font
                   text: "•"
                   color: Colors.text_variant1
                   font.pixelSize: 11
@@ -1131,6 +1150,7 @@ FloatingWindow {
                 }
 
                 Text {
+                  font.family: Theme.font
                   text: modelData
                   color: Colors.text_variant1
                   font.pixelSize: 11
@@ -1145,20 +1165,20 @@ FloatingWindow {
 
           RowLayout {
             Layout.fillWidth: true
-            Text { text: "Version"; color: Colors.text_variant1; font.pixelSize: 11; Layout.fillWidth: true }
-            Text { text: "1.0.0"; color: Colors.text; font.pixelSize: 11 }
+            Text { font.family: Theme.font; text: "Version"; color: Colors.text_variant1; font.pixelSize: 11; Layout.fillWidth: true }
+            Text { font.family: Theme.font; text: "1.0.0"; color: Colors.text; font.pixelSize: 11 }
           }
 
           RowLayout {
             Layout.fillWidth: true
-            Text { text: "Compositor"; color: Colors.text_variant1; font.pixelSize: 11; Layout.fillWidth: true }
-            Text { text: Compositor.name; color: Colors.text; font.pixelSize: 11 }
+            Text { font.family: Theme.font; text: "Compositor"; color: Colors.text_variant1; font.pixelSize: 11; Layout.fillWidth: true }
+            Text { font.family: Theme.font; text: Compositor.name; color: Colors.text; font.pixelSize: 11 }
           }
 
           RowLayout {
             Layout.fillWidth: true
-            Text { text: "Built with"; color: Colors.text_variant1; font.pixelSize: 11; Layout.fillWidth: true }
-            Text { text: "Quickshell + QML"; color: Colors.text; font.pixelSize: 11 }
+            Text { font.family: Theme.font; text: "Built with"; color: Colors.text_variant1; font.pixelSize: 11; Layout.fillWidth: true }
+            Text { font.family: Theme.font; text: "Quickshell + QML"; color: Colors.text; font.pixelSize: 11 }
           }
 
           Item { Layout.fillHeight: true }

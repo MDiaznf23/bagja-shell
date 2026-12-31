@@ -3,13 +3,26 @@ import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import "../services"
+import "../components"
 import ".."
 
 PanelWindow {
   id: notifWindow
   
   required property var notificationServer
-  property real totalContentHeight: contentColumn.implicitHeight + 20
+
+  // Terbaru di atas
+  readonly property var entries: {
+    var list = [], all = notificationServer.notifications
+    for (var i = all.length - 1; i >= 0; i--)
+      if (all[i] && all[i].appName !== undefined)
+        list.push(Object.assign({ source: all[i] }, notificationServer.present(all[i], now)))
+    return list
+  }
+  readonly property bool hasTimed: entries.some(e => !e.critical)
+  property bool expanded: false
+  property double now: Date.now()
+  property real remaining: 1
   
   property bool shouldAnimate: false
   property bool isHiding: false
@@ -17,69 +30,113 @@ PanelWindow {
   property bool dndActive: false 
 
   property bool blockingPanelOpen: false
-  property bool shiftDownPanelOpen: false 
+  property bool shiftDownPanelOpen: false
+  property bool osdOpen: false
+
+  // Pindah ke kanan bawah kalau tempatnya di atas dipakai panel, dan bergeser ke
+  // kiri kalau pojok itu dipakai OSD volume. Setelah pindah, tetap di sana sampai
+  // notifikasinya hilang, supaya tidak melompat-lompat.
+  property bool atBottom: false
+  property bool besideOsd: false
+  readonly property real shift: besideOsd ? 116 + Theme.ear : 0
+
+  function settle() {
+    var bottom = shiftDownPanelOpen || (visible && atBottom)
+    var beside = bottom && (osdOpen || (visible && besideOsd))
+    if (bottom === atBottom && beside === besideOsd) return
+    atBottom = bottom
+    besideOsd = beside
+    if (visible) {
+      shouldAnimate = false
+      showTimer.restart()
+    }
+  }
 
   anchors {
-    top: !shiftDownPanelOpen
-    bottom: shiftDownPanelOpen
+    top: !atBottom
+    bottom: atBottom
     right: true
   }
   
   margins {
-    top: shiftDownPanelOpen ? 0 : 28
-    bottom: shiftDownPanelOpen ? 13 : 0
-    right: 13 
+    top: atBottom ? 0 : Theme.barHeight - 1
+    bottom: atBottom ? Theme.sideWidth - 1 : 0
+    right: Theme.sideWidth - 1 + shift
   }
   
   property bool panelVisible: false
   visible: (notificationServer.notifications.length > 0 || isHiding) && !dndActive && !blockingPanelOpen
   
-  implicitWidth: 300 + 14
-  implicitHeight: Math.max(110, contentColumn.implicitHeight + 25) + 14  
+  // Sisi yang menempel ke bezel mendapat jarak lebih kecil, karena bezelnya sendiri
+  // sudah menambah jarak
+  readonly property int padAbove: atBottom ? 18 : 10
+  readonly property int padBelow: atBottom ? 8 : 18
+
+  implicitWidth: 330 + Theme.ear * (besideOsd ? 2 : 1)
+  implicitHeight: contentColumn.implicitHeight + padAbove + padBelow + Theme.ear
   
   color: "transparent"
   
   exclusionMode: ExclusionMode.Ignore
   
-  WlrLayershell.layer: WlrLayer.Top
+  // Panel memakai lapisan Overlay; notifikasi harus di atasnya supaya bisa diklik
+  WlrLayershell.layer: atBottom ? WlrLayer.Overlay : WlrLayer.Top
 
-  onShiftDownPanelOpenChanged: {
-    shouldAnimate = false
-    showTimer.restart()
-  }
+  onShiftDownPanelOpenChanged: settle()
+  onOsdOpenChanged: settle()
   
   onVisibleChanged: {
     if (visible && notificationServer.notifications.length > 0) {
       isHiding = false
       shouldAnimate = false
       showTimer.start()
-      autoDismissTimer.restart()
+      countdown.restart()
     } else if (!visible) {
-      autoDismissTimer.stop()
+      countdown.stop()
       isHiding = false
       shouldAnimate = false
       isHovering = false
+      expanded = false
+      settle()
     }
   }
-  
+
+  Timer {
+    interval: 30000
+    running: notifWindow.visible
+    repeat: true
+    onTriggered: notifWindow.now = Date.now()
+  }
+
+  function timeUp() {
+    // Yang penting tetap tampil sampai ditutup sendiri
+    if (entries.some(e => e.critical)) {
+      notificationServer.clearNormal()
+      return
+    }
+    if (notificationServer.notifications.length > 0) {
+      isHiding = true
+      shouldAnimate = false
+      clearTimer.start()
+    }
+  }
+
+  // Sisa waktu, digambar sebagai garis tipis. Berhenti selama disorot.
+  NumberAnimation {
+    id: countdown
+    target: notifWindow
+    property: "remaining"
+    from: 1
+    to: 0
+    duration: 5000
+    onFinished: notifWindow.timeUp()
+  }
+
   Timer {
     id: showTimer
     interval: 50
     onTriggered: {
       shouldAnimate = true
-    }
-  }
-  
-  Timer {
-    id: autoDismissTimer
-    interval: 3000
-    running: false
-    onTriggered: {
-      if (notificationServer.notifications.length > 0) {
-        isHiding = true
-        shouldAnimate = false
-        clearTimer.start()
-      }
     }
   }
   
@@ -101,8 +158,10 @@ PanelWindow {
           isHiding = false
           shouldAnimate = true
         }
-        if (!isHovering) {
-          autoDismissTimer.restart()
+        now = Date.now()
+        if (notifWindow.visible) {
+          countdown.restart()
+          if (isHovering) countdown.pause()
         }
       } else {
         isHiding = false
@@ -114,472 +173,88 @@ PanelWindow {
     id: hoverHandler
     onHoveredChanged: {
       notifWindow.isHovering = hovered
-      if (hovered) {
-        autoDismissTimer.stop()
-      } else {
-        if (notificationServer.notifications.length > 0 && !notifWindow.isHiding) {
-          autoDismissTimer.restart()
-        }
-      }
+      if (!countdown.running) return
+      if (hovered) countdown.pause()
+      else countdown.resume()
     }
   }
-  
-  Rectangle {
+
+  AttachedPanel {
     id: mainRect
-    x: 14  
-    y: shouldAnimate ? (shiftDownPanelOpen ? 14 : 0) : (shiftDownPanelOpen ? notifWindow.height : -(mainRect.height))
-    width: 300
-    height: contentColumn.implicitHeight + 25
-    border.width: 2
-    border.color: Colors.outline_variant 
+    side: notifWindow.besideOsd ? "bottom" : notifWindow.atBottom ? "bottomRight" : "topRight"
+    open: notifWindow.shouldAnimate
+    x: Theme.ear
+    y: notifWindow.atBottom ? Theme.ear : 0
+    width: 330
+    height: contentColumn.implicitHeight + notifWindow.padAbove + notifWindow.padBelow
+    originX: screenW - Theme.sideWidth + 1 - width - (notifWindow.besideOsd ? notifWindow.shift + Theme.ear : 0)
+    originY: notifWindow.atBottom ? screenH - Theme.sideWidth + 1 - height : Theme.barHeight - 1
+    screenW: notifWindow.screen ? notifWindow.screen.width : 1920
+    screenH: notifWindow.screen ? notifWindow.screen.height : 1080
 
-    property real screenHeight: 768
-    property real topMargin: 28  
-    property real wStart: topMargin / screenHeight
-    property real wEnd: (topMargin + height) / screenHeight
-
-    function rightbarColorAt(p) {
-        var stops = [
-            {pos: 0.0,  color: Colors.rightbar_gradient1},
-            {pos: 0.48, color: Colors.rightbar_gradient2},
-            {pos: 0.6,  color: Colors.rightbar_gradient3},
-            {pos: 0.87, color: Colors.rightbar_gradient4},
-            {pos: 0.9,  color: Colors.rightbar_gradient5},
-        ]
-        if (p <= 0) return stops[0].color
-        if (p >= 1) return stops[stops.length-1].color
-        for (var i = 0; i < stops.length - 1; i++) {
-            if (p >= stops[i].pos && p <= stops[i+1].pos) {
-                var t = (p - stops[i].pos) / (stops[i+1].pos - stops[i].pos)
-                return Qt.rgba(
-                    stops[i].color.r + t * (stops[i+1].color.r - stops[i].color.r),
-                    stops[i].color.g + t * (stops[i+1].color.g - stops[i].color.g),
-                    stops[i].color.b + t * (stops[i+1].color.b - stops[i].color.b),
-                    1.0
-                )
-            }
-        }
-    }
-    
-    gradient: Gradient {
-      orientation: Gradient.Horizontal 
-      GradientStop { position: 0.18; color: Colors.topbar_gradient5 }
-      GradientStop { position: 0.99; color: Colors.topbar_gradient6 }
-    }
-    radius: 12
-    
-    opacity: shouldAnimate ? 1 : 0
-    
-    Behavior on y {
-      enabled: notifWindow.shouldAnimate
-      NumberAnimation { duration: 200; easing.type: Easing.InOutCubic }
-    }
-    
-    Behavior on opacity {
-      NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
-    }
-    
-    Behavior on height {
-      enabled: !notifWindow.shiftDownPanelOpen
-      NumberAnimation { duration: 200 }
-    }
-    
     Column {
       id: contentColumn
-      anchors {
-        left: parent.left
-        right: parent.right
-        leftMargin: 12
-        rightMargin: 12
-      }
-      anchors.top: parent.top
-      anchors.topMargin: 12
+      x: Theme.pad
+      y: notifWindow.padAbove
+      width: parent.width - x - (notifWindow.besideOsd ? Theme.pad : Theme.padBar)
+      spacing: 12
 
-      spacing: 10
-
-      states: State {
-        name: "bottom"
-        when: notifWindow.shiftDownPanelOpen
-        AnchorChanges {
-          target: contentColumn
-          anchors.top: undefined
-          anchors.bottom: mainRect.bottom
-        }
-        PropertyChanges {
-          target: contentColumn
-          anchors.topMargin: 0
-          anchors.bottomMargin: 12
-        }
-      }
-      
       Repeater {
-        model: Math.min(notificationServer.notifications.length, 3)
-        
-        delegate: NotificationItem {
-          id: delegateItem
-          required property int index
-          
-          width: contentColumn.width 
-          
-          property var rawNotif: (index < notificationServer.notifications.length) ? notificationServer.notifications[index] : null
-          notification: (rawNotif && rawNotif.appName !== undefined) ? rawNotif : null
-          
-          visible: notification !== null
-          opacity: notification ? 1 : 0
+        model: notifWindow.expanded ? notifWindow.entries.slice(0, 4) : notifWindow.entries.slice(0, 1)
 
-          onDismissClicked: {
-            notification.dismiss()
+        Column {
+          id: line
+          required property var modelData
+          required property int index
+          width: contentColumn.width
+          spacing: 12
+
+          Rectangle {
+            visible: line.index > 0
+            width: parent.width
+            height: 1
+            color: Theme.line
+          }
+
+          NotificationRow {
+            width: parent.width
+            height: implicitHeight
+            entry: line.modelData
+            onDismissClicked: line.modelData.source.dismiss()
+            onActionClicked: action => action.invoke()
+            onOpened: {
+              var actions = line.modelData.source.actions
+              for (var i = 0; actions && i < actions.length; i++)
+                if (actions[i].identifier === "default") { actions[i].invoke(); return }
+            }
           }
         }
       }
-    }
-  }
 
-  Rectangle {
-    id: topPatch
-    height: 10
-    gradient: Gradient {
-      orientation: Gradient.Horizontal 
-      GradientStop { position: 0.18; color: Colors.topbar_gradient5 }
-      GradientStop { position: 0.99; color: Colors.topbar_gradient6 }
-    }
-    anchors.left: parent.left
-    anchors.right: parent.right
-    anchors.leftMargin: 16
-    opacity: mainRect.opacity
-
-    states: State {
-      name: "bottom"
-      when: notifWindow.shiftDownPanelOpen
-      AnchorChanges {
-        target: topPatch
-        anchors.top: undefined
-        anchors.bottom: parent.bottom
+      MoreRow {
+        readonly property int count: notifWindow.entries.length - 1
+        visible: count > 0
+        width: parent.width
+        entries: notifWindow.expanded ? [] : notifWindow.entries.slice(1)
+        label: notifWindow.expanded ? "Show less" : count + (count === 1 ? " more notification" : " more notifications")
+        expanded: notifWindow.expanded
+        onClicked: notifWindow.expanded = !notifWindow.expanded
       }
-    }
-    AnchorChanges {
-      id: topPatchDefault
-    }
 
-    anchors.top: parent.top
-  }
+      Rectangle {
+        visible: notifWindow.hasTimed
+        width: parent.width
+        height: 2
+        radius: 1
+        color: Theme.line
 
-  Rectangle {
-    id: rightPatch
-    width: 10 
-    height: parent.height - 14
-    anchors.right: parent.right
-    opacity: mainRect.opacity
-
-    anchors.top: parent.top
-
-    states: State {
-      name: "bottom"
-      when: notifWindow.shiftDownPanelOpen
-      AnchorChanges {
-        target: rightPatch
-        anchors.top: undefined
-        anchors.bottom: parent.bottom
+        Rectangle {
+          width: parent.width * notifWindow.remaining
+          height: 2
+          radius: 1
+          color: Theme.accent
+        }
       }
-    }
-    
-    gradient: Gradient {
-      orientation: Gradient.Vertical
-      GradientStop { 
-        position: 0.0
-        color: mainRect.rightbarColorAt(notifWindow.shiftDownPanelOpen ? mainRect.wEnd : mainRect.wStart) 
-      }
-      GradientStop { 
-        position: Math.abs((0.48 - (notifWindow.shiftDownPanelOpen ? mainRect.wEnd : mainRect.wStart)) / (mainRect.wEnd - mainRect.wStart))
-        color: mainRect.rightbarColorAt(0.48) 
-      }
-      GradientStop { 
-        position: Math.abs((0.6 - (notifWindow.shiftDownPanelOpen ? mainRect.wEnd : mainRect.wStart)) / (mainRect.wEnd - mainRect.wStart))
-        color: mainRect.rightbarColorAt(0.6) 
-      }
-      GradientStop { 
-        position: Math.abs((0.87 - (notifWindow.shiftDownPanelOpen ? mainRect.wEnd : mainRect.wStart)) / (mainRect.wEnd - mainRect.wStart))
-        color: mainRect.rightbarColorAt(0.87) 
-      }
-      GradientStop { 
-        position: 1.0
-        color: mainRect.rightbarColorAt(notifWindow.shiftDownPanelOpen ? mainRect.wStart : mainRect.wEnd) 
-      }
-    }
-  }
-
-  Canvas {
-    id: leftWing
-    width: 14
-    height: 14
-    anchors.top: parent.top
-    anchors.right: parent.left
-    anchors.rightMargin: -16
-    z: 10
-    opacity: mainRect.opacity
-    visible: !shiftDownPanelOpen
-    
-    onOpacityChanged: requestPaint()
-    
-    onPaint: {
-      var ctx = getContext("2d")
-      ctx.reset()
-      ctx.fillStyle = Colors.topbar_gradient5
-      ctx.globalAlpha = opacity
-      ctx.beginPath()
-      ctx.moveTo(0, 0)
-      ctx.lineTo(0, 2)
-      ctx.arc(0, 14, 12, Math.PI / 2, 0, false)
-      ctx.lineTo(12, 14)
-      ctx.lineTo(14, 14)
-      ctx.lineTo(14, 0)
-      ctx.closePath()
-      ctx.fill()
-    }
-  }
-
-  Canvas {
-    id: leftWing1
-    width: 14
-    height: 14
-    anchors.top: parent.top
-    anchors.right: parent.left
-    anchors.rightMargin: -16
-    z: 11
-    opacity: mainRect.opacity
-    visible: !shiftDownPanelOpen
-    
-    onOpacityChanged: requestPaint()
-    
-    onPaint: {
-      var ctx = getContext("2d")
-      ctx.reset()
-      ctx.fillStyle = Colors.outline_variant
-      ctx.globalAlpha = opacity
-      ctx.beginPath()
-      ctx.moveTo(0, 0)
-      ctx.lineTo(0, 2)
-      ctx.arc(0, 14, 12, Math.PI / 2, 0, false)
-      ctx.lineTo(12, 14)
-      ctx.lineTo(14, 14)
-      ctx.arc(0, 14, 14, 0, Math.PI / 2, true)
-      ctx.closePath()
-      ctx.fill()
-    }
-  }
-
-  Connections {
-    target: Colors
-    function onDChanged() { 
-      rightWing.requestPaint() 
-      rightWing1.requestPaint()
-      leftWing.requestPaint()
-      leftWing1.requestPaint()
-    }
-  }
-
-  Connections {
-    target: mainRect
-    function onWEndChanged() { 
-      rightWing.requestPaint() 
-    }
-  }
-
-  Canvas {
-    id: leftbottom
-    width: 14; height: 14
-    anchors {
-      bottom: parent.bottom
-      left: parent.left
-    }
-    anchors.bottomMargin: 0
-    anchors.leftMargin: 2
-    opacity: mainRect.opacity
-    visible: shiftDownPanelOpen
-    onOpacityChanged: requestPaint()
-    transform: Scale {
-      origin.x: 7
-      origin.y: 7
-      yScale: -1
-      xScale: -1
-    }
-    z: 1
-    onPaint: {
-      var ctx = getContext("2d")
-      ctx.reset()
-      ctx.fillStyle = Colors.bottombar_gradient5
-      ctx.lineWidth = 2
-      ctx.beginPath()
-      ctx.moveTo(14, 0)
-      ctx.lineTo(14, 2)
-      ctx.arc(14, 14, 12, Math.PI / 2, Math.PI, true)
-      ctx.lineTo(2, 14)
-      ctx.lineTo(0, 14)
-      ctx.lineTo(0, 0)
-      ctx.closePath()
-      ctx.fill()
-    }
-  }
-
-  Canvas  {
-    id: leftbottom1
-    width: 14; height: 14
-    anchors {
-      bottom: parent.bottom
-      left: parent.left
-    }
-    anchors.bottomMargin: 0
-    anchors.leftMargin: 2
-    opacity: mainRect.opacity
-    visible: shiftDownPanelOpen
-    onOpacityChanged: requestPaint()
-    transform: Scale {
-      origin.x: 7
-      origin.y: 7
-      yScale: -1
-      xScale: -1
-    }
-    z: 1
-    onPaint: {
-      var ctx = getContext("2d")
-      ctx.reset()
-      ctx.fillStyle = Colors.outline_variant 
-      ctx.lineWidth = 2
-      ctx.beginPath()
-      ctx.moveTo(14, 0)
-      ctx.lineTo(14, 2)
-      ctx.arc(14, 14, 12, Math.PI / 2, Math.PI, true)
-      ctx.lineTo(2, 14)
-      ctx.lineTo(0, 14)
-      ctx.arc(14, 14, 14, Math.PI, Math.PI / 2, false)
-      ctx.closePath()
-      ctx.fill()
-    }
-  }
-
-  Canvas {
-    id: rightTop
-    width: 14; height: 14
-    anchors {
-      top: parent.top
-      right: parent.right
-    }
-    visible: shiftDownPanelOpen
-    opacity: mainRect.opacity
-    onOpacityChanged: requestPaint()
-    anchors.topMargin: 2
-    transform: Scale {
-      origin.x: 7
-      origin.y: 7
-      yScale: -1
-      xScale: -1
-    }
-    z: 10
-    onPaint: {
-      var ctx = getContext("2d")
-      ctx.reset()
-      ctx.fillStyle = mainRect.rightbarColorAt(mainRect.wStart).toString()
-      ctx.lineWidth = 2
-      ctx.beginPath()
-      ctx.moveTo(14, 0)
-      ctx.lineTo(14, 2)
-      ctx.arc(14, 14, 12, Math.PI / 2, Math.PI, true)
-      ctx.lineTo(2, 14)
-      ctx.lineTo(0, 14)
-      ctx.lineTo(0, 0)
-      ctx.closePath()
-      ctx.fill()
-    }
-  }
-
-  Canvas {
-    id: rightTop1
-    width: 14; height: 14
-    anchors {
-      top: parent.top
-      right: parent.right
-    }
-    visible: shiftDownPanelOpen
-    opacity: mainRect.opacity
-    onOpacityChanged: requestPaint()
-    anchors.topMargin: 2
-    transform: Scale {
-      origin.x: 7
-      origin.y: 7
-      yScale: -1
-      xScale: -1
-    }
-    z: 10
-    onPaint: {
-      var ctx = getContext("2d")
-      ctx.reset()
-      ctx.fillStyle = Colors.outline_variant
-      ctx.lineWidth = 2
-      ctx.beginPath()
-      ctx.moveTo(14, 0)
-      ctx.lineTo(14, 2)
-      ctx.arc(14, 14, 12, Math.PI / 2, Math.PI, true)
-      ctx.lineTo(2, 14)
-      ctx.lineTo(0, 14)
-      ctx.arc(14, 14, 14, Math.PI, Math.PI / 2, false)
-      ctx.closePath()
-      ctx.fill()
-    }
-  }
-
-  Canvas {
-    id: rightWing
-    width: 14
-    height: 14
-    anchors.bottom: parent.bottom
-    anchors.right: parent.right
-    anchors.bottomMargin: 2 
-    z: 10
-    opacity: mainRect.opacity
-    visible: !shiftDownPanelOpen
-    onOpacityChanged: requestPaint()
-    onPaint: {
-      var ctx = getContext("2d")
-      ctx.reset()
-      ctx.fillStyle = mainRect.rightbarColorAt(mainRect.wEnd).toString()
-      ctx.globalAlpha = opacity
-      ctx.beginPath()
-      ctx.moveTo(0, 0)
-      ctx.lineTo(0, 2)
-      ctx.arc(0, 14, 12, Math.PI / 2, 0, false)
-      ctx.lineTo(12, 14)
-      ctx.lineTo(14, 14)
-      ctx.lineTo(14, 0)
-      ctx.closePath()
-      ctx.fill()
-    }
-  }
-
-  Canvas {
-    id: rightWing1
-    width: 14
-    height: 14
-    anchors.bottom: parent.bottom
-    anchors.right: parent.right
-    anchors.bottomMargin: 2 
-    z: 11
-    opacity: mainRect.opacity
-    visible: !shiftDownPanelOpen
-    onOpacityChanged: requestPaint()
-    onPaint: {
-      var ctx = getContext("2d")
-      ctx.reset()
-      ctx.fillStyle = Colors.outline_variant
-      ctx.globalAlpha = opacity
-      ctx.beginPath()
-      ctx.moveTo(0, 0)
-      ctx.lineTo(0, 2)
-      ctx.arc(0, 14, 12, Math.PI / 2, 0, false)
-      ctx.lineTo(12, 14)
-      ctx.lineTo(14, 14)
-      ctx.arc(0, 14, 14, 0, Math.PI / 2, true)
-      ctx.closePath()
-      ctx.fill()
     }
   }
 }

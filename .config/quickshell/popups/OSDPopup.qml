@@ -5,6 +5,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import "../services"
+import "../components"
 import ".."
 
 PanelWindow {
@@ -16,12 +17,12 @@ PanelWindow {
   }
   
   margins {
-    bottom: 5   
-    right: 2
+    bottom: Theme.sideWidth - 1
+    right: Theme.sideWidth - 1
   }
     
-  implicitWidth: 130
-  implicitHeight: 275
+  implicitWidth: 116 + Theme.ear
+  implicitHeight: 264 + Theme.ear
     
   color: "transparent"
   
@@ -44,7 +45,7 @@ PanelWindow {
 
   Timer {
     id: closeDelayTimer
-    interval: 300
+    interval: Theme.durPanel
     onTriggered: requestClose()
   }
     
@@ -65,7 +66,7 @@ PanelWindow {
     
   Process {
     id: getBrightnessProc
-    command: ["bash", "-c", "brightnessctl get | awk -v max=$(brightnessctl max) '{print int($1*100/max)}'"]
+    command: ["bash", "-c", "brightnessctl -c backlight get | awk -v m=$(brightnessctl -c backlight max) 'm > 0 {printf \"%.0f\", 100 * ($1 / m) ^ 0.25}'"]
     running: false
     
     stdout: StdioCollector {
@@ -78,26 +79,18 @@ PanelWindow {
     }
   }
     
-  Rectangle {
-    anchors.centerIn: parent
-    width: 110
-    height: 260
-    gradient: Gradient {
-      orientation: Gradient.Vertical
-      GradientStop { position: 0.67; color: Colors.rightbar_gradient4 }
-      GradientStop { position: 0.78; color: Colors.rightbar_gradient5 }
-    } 
-    radius: 12
-    border.color: Colors.outline_variant
-    border.width: 2
+  AttachedPanel {
+    side: "bottomRight"
+    open: osdPopup.isShowing
+    x: Theme.ear
+    y: Theme.ear
+    width: 116
+    height: 264
+    originX: screenW - Theme.sideWidth + 1 - width
+    originY: screenH - Theme.sideWidth + 1 - height
+    screenW: osdPopup.screen ? osdPopup.screen.width : 1920
+    screenH: osdPopup.screen ? osdPopup.screen.height : 1080
 
-    transform: Translate {
-      y: isShowing ? 0 : 300
-      Behavior on y {
-        NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
-      }
-    }
-      
     RowLayout {
       anchors.fill: parent
       anchors.rightMargin: 0
@@ -118,12 +111,11 @@ PanelWindow {
           height: 36
           color: "transparent"
 
-          Text {
+          SvgIcon {
             anchors.centerIn: parent
-            text: ""
-            font.family: "JetBrainsMono Nerd Font"
-            font.pixelSize: 18
-            color: Colors.osd_icon 
+            source: Icons.volume(volumeSlider.value, false)
+            size: 18
+            color: Theme.accent
           }
         }
           
@@ -170,11 +162,12 @@ PanelWindow {
             radius: 8
             color: Colors.osd_slider_handle
             border.color: "transparent"
-            border.width: 2
+            border.width: 1
           }
         }
               
         Text {
+          font.family: Theme.font
           text: Math.round(volumeSlider.value) + "%"
           font.pixelSize: 12
           font.bold: true
@@ -182,7 +175,6 @@ PanelWindow {
           Layout.alignment: Qt.AlignHCenter
         }
       }
-          
 
       ColumnLayout {
         Layout.fillHeight: true
@@ -195,12 +187,11 @@ PanelWindow {
           height: 36
           color: "transparent"
 
-          Text {
+          SvgIcon {
             anchors.centerIn: parent
-            text: ""
-            font.family: "JetBrainsMono Nerd Font"
-            font.pixelSize: 18
-            color: Colors.osd_brightness_icon
+            source: Icons.url("sun")
+            size: 18
+            color: Theme.accent
           }
         }
               
@@ -216,7 +207,7 @@ PanelWindow {
           value: 50
             
           onMoved: {
-            setBrightnessProcess.command = ["brightnessctl", "s", Math.round(value) + "%"]
+            setBrightnessProcess.command = ["brightnessctl", "-c", "backlight", "-e4", "-n2", "s", Math.round(value) + "%"]
             setBrightnessProcess.running = true
             hideTimer.restart()
           }
@@ -246,185 +237,18 @@ PanelWindow {
             radius: 8
             color: Colors.osd_brightness_slider_handle
             border.color: "transparent"
-            border.width: 2
+            border.width: 1
           }
         }
               
         Text {
+          font.family: Theme.font
           text: Math.round(brightnessSlider.value) + "%"
           font.pixelSize: 12
           font.bold: true
           color: Colors.osd_brightness_value_text 
           Layout.alignment: Qt.AlignHCenter
         }
-      }
-    }
-
-    Rectangle {
-      anchors {
-        top: parent.top
-        right: parent.right
-      }
-      z: 1
-      width: 12; 
-      height: parent.height; 
-      gradient: Gradient {
-        orientation: Gradient.Vertical
-        GradientStop { position: 0.67; color: Colors.rightbar_gradient4 }
-        GradientStop { position: 0.78; color: Colors.rightbar_gradient5 }
-      } 
-    }
-
-    Rectangle {
-      anchors {
-        bottom: parent.bottom
-        right: parent.right
-      }
-      z: 1
-      width: parent.width; 
-      height: 12; 
-      color: Colors.bottombar_gradient6
-    }
-
-    Canvas {
-      id: righttopOSD
-      width: 14; height: 14
-      anchors {
-        top: parent.top
-        right: parent.right
-      }
-
-      anchors.topMargin: -12
-
-      transform: Scale {
-        origin.x: 7
-        origin.y: 7
-        yScale: -1
-        xScale: -1
-      }
-
-      z: 1
-      onPaint: {
-        var ctx = getContext("2d")
-        ctx.reset()
-        ctx.fillStyle = Colors.rightbar_gradient4
-        ctx.lineWidth = 2
-        ctx.beginPath()
-        ctx.moveTo(14, 0)
-        ctx.lineTo(14, 2)
-        ctx.arc(14, 14, 12, Math.PI / 2, Math.PI, true)
-        ctx.lineTo(2, 14)
-        ctx.lineTo(0, 14)
-        ctx.lineTo(0, 0)
-        ctx.closePath()
-        ctx.fill()
-      }
-    }
-
-    Canvas {
-    id: righttopOSD1
-    width: 14; height: 14
-    anchors {
-      top: parent.top
-      right: parent.right
-    }
-
-    anchors.topMargin: -12
-
-    transform: Scale {
-      origin.x: 7
-      origin.y: 7
-      yScale: -1
-      xScale: -1
-    }
-
-    z: 1
-    onPaint: {
-      var ctx = getContext("2d")
-      ctx.reset()
-      ctx.fillStyle = Colors.outline_variant
-      ctx.lineWidth = 2
-      ctx.beginPath()
-      ctx.moveTo(14, 0)
-      ctx.lineTo(14, 2)
-      ctx.arc(14, 14, 12, Math.PI / 2, Math.PI, true)
-      ctx.lineTo(2, 14)
-      ctx.lineTo(0, 14)
-      ctx.arc(14, 14, 14, Math.PI, Math.PI / 2, false)
-      ctx.closePath()
-      ctx.fill()
-      }
-    }
-
-    Canvas {
-    id: leftbottomOSD
-    width: 14; height: 14
-    anchors {
-      bottom: parent.bottom
-      left: parent.left
-    }
-
-    anchors.bottomMargin: 1
-    anchors.leftMargin: -12
-
-    transform: Scale {
-      origin.x: 7
-      origin.y: 7
-      yScale: -1
-      xScale: -1
-    }
-
-      z: 1
-      onPaint: {
-        var ctx = getContext("2d")
-        ctx.reset()
-        ctx.fillStyle = Colors.bottombar_gradient5
-        ctx.lineWidth = 2
-        ctx.beginPath()
-        ctx.moveTo(14, 0)
-        ctx.lineTo(14, 2)
-        ctx.arc(14, 14, 12, Math.PI / 2, Math.PI, true)
-        ctx.lineTo(2, 14)
-        ctx.lineTo(0, 14)
-        ctx.lineTo(0, 0)
-        ctx.closePath()
-        ctx.fill()
-      }
-    }
-
-    Canvas {
-      id: leftbottomOSD1
-      width: 14; height: 14
-      anchors {
-        bottom: parent.bottom
-        left: parent.left
-      }
-
-      anchors.bottomMargin: 1
-      anchors.leftMargin: -12
-
-      transform: Scale {
-        origin.x: 7
-        origin.y: 7
-        yScale: -1
-        xScale: -1
-      }
-
-      z: 1
-      onPaint: {
-        var ctx = getContext("2d")
-        ctx.reset()
-        ctx.fillStyle = Colors.outline_variant
-        ctx.lineWidth = 2
-        ctx.beginPath()
-        ctx.moveTo(14, 0)
-        ctx.lineTo(14, 2)
-        ctx.arc(14, 14, 12, Math.PI / 2, Math.PI, true)
-        ctx.lineTo(2, 14)
-        ctx.lineTo(0, 14)
-        ctx.arc(14, 14, 14, Math.PI, Math.PI / 2, false)
-        ctx.closePath()
-        ctx.fill()
       }
     }
   }

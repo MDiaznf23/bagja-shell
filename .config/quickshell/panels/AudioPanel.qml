@@ -5,13 +5,14 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Services.Pipewire
 import "../services"
+import "../components"
 import ".."
 
 PanelWindow {
   id: root
 
-  implicitWidth: 280
-  implicitHeight: Math.min(contentColumn.implicitHeight + 36, 560)
+  implicitWidth: 320
+  implicitHeight: Math.min(contentColumn.implicitHeight + Theme.padTop + Theme.pad, 600)
 
   property bool isShowing: false
 
@@ -31,7 +32,7 @@ PanelWindow {
   }
 
   anchors { top: true; bottom: true; left: true; right: true }
-  margins { top: 28 }
+  margins { top: Theme.barHeight - 1 }
 
   color: "transparent"
   exclusionMode: ExclusionMode.Ignore
@@ -50,71 +51,38 @@ PanelWindow {
     onClicked: root.requestClose()
   }
 
-  Rectangle {
+  AttachedPanel {
     id: mainRect
+    side: "topRight"
+    open: root.isShowing
+    originX: x
+    originY: Theme.barHeight - 1
+    screenW: root.width
+    screenH: root.height + Theme.barHeight - 1
     width: root.implicitWidth
     height: root.implicitHeight
     anchors.top: parent.top
     anchors.right: parent.right
-    anchors.rightMargin: 13
-    color: "transparent"
+    anchors.rightMargin: Theme.sideWidth - 1
 
-    MouseArea {
-      anchors.fill: parent
-      onClicked: {}
-    }
-
-    opacity: root.isShowing ? 1 : 0
-    Behavior on opacity {
-      NumberAnimation { duration: 250; easing.type: Easing.OutCubic }
-    }
-
-    transform: Translate {
-      y: root.isShowing ? 0 : -(root.implicitHeight + 50)
-      Behavior on y {
-        NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
-      }
-    }
-
-    Rectangle {
-      id: topPatch
-      height: 12
-      gradient: Gradient {
-        orientation: Gradient.Horizontal
-        GradientStop { position: 0.1; color: Colors.topbar_gradient5 }
-        GradientStop { position: 0.99; color: Colors.topbar_gradient6 }
-      }
-      anchors.top: parent.top
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.leftMargin: 12
-      z: 5
-    }
-
-    Rectangle {
+    Item {
       id: innerRect
       anchors.fill: parent
-      anchors.leftMargin: 12
-      anchors.bottomMargin: 12
-      gradient: Gradient {
-        orientation: Gradient.Horizontal
-        GradientStop { position: 0.1; color: Colors.topbar_gradient5 }
-        GradientStop { position: 0.9; color: Colors.topbar_gradient6 }
-      }
-      radius: 10
-      border.color: Colors.outline_variant
-      border.width: 2
 
       ColumnLayout {
         id: contentColumn
         anchors.fill: parent
-        anchors.margins: 12
+        anchors.leftMargin: Theme.pad
+        anchors.rightMargin: Theme.padBar
+        anchors.topMargin: Theme.padTop
+        anchors.bottomMargin: Theme.pad
         spacing: 8
 
         // Header
         RowLayout {
           Layout.fillWidth: true
           Text {
+            font.family: Theme.font
             text: "Audio Devices"
             color: Colors.header_title
             font.pixelSize: 14
@@ -125,7 +93,7 @@ PanelWindow {
             width: 20; height: 20
             color: closeArea.containsMouse ? Colors.close_btn_hovered : "transparent"
             radius: 4
-            Text { anchors.centerIn: parent; text: "✕"; color: Colors.close_btn_icon; font.pixelSize: 12 }
+            Text { font.family: Theme.font; anchors.centerIn: parent; text: "✕"; color: Colors.close_btn_icon; font.pixelSize: 12 }
             MouseArea {
               id: closeArea
               anchors.fill: parent
@@ -139,6 +107,7 @@ PanelWindow {
 
         // Output Label
         Text {
+          font.family: Theme.font
           text: "Output"
           color: Colors.header_title
           font.pixelSize: 12
@@ -177,7 +146,7 @@ PanelWindow {
             height: 44
             radius: 6
             color: (Pipewire.defaultAudioSink && modelData.id === Pipewire.defaultAudioSink.id)
-            ? Colors.isDark ? Colors.audio_item_active_bg : Qt.alpha(Colors.audio_item_active_bg, 0.3)
+            ? Colors.audio_item_active_bg
             : Colors.audio_item_inactive_bg
 
             RowLayout {
@@ -187,6 +156,7 @@ PanelWindow {
               spacing: 8
 
               Text {
+                font.family: Theme.iconFont
                 text: "󰕾"
                 color: (Pipewire.defaultAudioSink && modelData.id === Pipewire.defaultAudioSink.id)
                   ? Colors.audio_item_active_icon : Colors.audio_item_inactive_icon
@@ -194,6 +164,7 @@ PanelWindow {
               }
 
               Text {
+                font.family: Theme.font
                 text: modelData.description || modelData.name || ""
                 color: Colors.audio_item_text
                 font.pixelSize: 11
@@ -209,11 +180,12 @@ PanelWindow {
                 Behavior on color { ColorAnimation { duration: 150 } }
 
                 Text {
+                  font.family: Theme.font
                   anchors.centerIn: parent
                   text: (Pipewire.defaultAudioSink && modelData.id === Pipewire.defaultAudioSink.id) ? "✓" : "Set"
                   color: (Pipewire.defaultAudioSink && modelData.id === Pipewire.defaultAudioSink.id)
                     ? Colors.audio_toggle_active_text : Colors.audio_toggle_inactive_text
-                  font.pixelSize: 10
+                  font.pixelSize: 11
                   font.bold: true
                 }
 
@@ -230,6 +202,7 @@ PanelWindow {
 
         // Input Label
         Text {
+          font.family: Theme.font
           text: "Input"
           color: Colors.header_title
           font.pixelSize: 12
@@ -268,7 +241,7 @@ PanelWindow {
             height: 44
             radius: 6
             color: (Pipewire.defaultAudioSource && modelData.id === Pipewire.defaultAudioSource.id)
-            ? Colors.isDark ? Colors.audio_item_active_bg : Qt.alpha(Colors.audio_item_active_bg, 0.3)
+            ? Colors.audio_item_active_bg
             : Colors.audio_item_inactive_bg
 
             RowLayout {
@@ -278,6 +251,7 @@ PanelWindow {
               spacing: 8
 
               Text {
+                font.family: Theme.iconFont
                 text: "󰍬"
                 color: (Pipewire.defaultAudioSource && modelData.id === Pipewire.defaultAudioSource.id)
                   ? Colors.audio_item_active_icon : Colors.audio_item_inactive_icon
@@ -285,6 +259,7 @@ PanelWindow {
               }
 
               Text {
+                font.family: Theme.font
                 text: modelData.description || modelData.name || ""
                 color: Colors.audio_item_text
                 font.pixelSize: 11
@@ -300,11 +275,12 @@ PanelWindow {
                 Behavior on color { ColorAnimation { duration: 150 } }
 
                 Text {
+                  font.family: Theme.font
                   anchors.centerIn: parent
                   text: (Pipewire.defaultAudioSource && modelData.id === Pipewire.defaultAudioSource.id) ? "✓" : "Set"
                   color: (Pipewire.defaultAudioSource && modelData.id === Pipewire.defaultAudioSource.id)
                     ? Colors.audio_toggle_active_text : Colors.audio_toggle_inactive_text
-                  font.pixelSize: 10
+                  font.pixelSize: 11
                   font.bold: true
                 }
 
@@ -316,95 +292,9 @@ PanelWindow {
             }
           }
         }
-
-        // Bottom padding
-        Item { Layout.fillWidth: true; height: 4 }
       }
 
-      Rectangle {
-        id: rightPatch
-        width: 12; height: parent.height
-        color: Colors.rightbar_gradient1
-        anchors.right: parent.right
-        anchors.rightMargin: -2
-        z: 5
-      }
-
-      Canvas {
-        id: rightWing
-        width: 14; height: 14
-        anchors.bottom: parent.bottom
-        anchors.right: parent.right
-        anchors.bottomMargin: -12
-        z: 10
-        onPaint: {
-          var ctx = getContext("2d")
-          ctx.reset()
-          ctx.fillStyle = Colors.rightbar_gradient1
-          ctx.beginPath()
-          ctx.moveTo(0, 0); ctx.lineTo(0, 2)
-          ctx.arc(0, 14, 12, Math.PI / 2, 0, false)
-          ctx.lineTo(12, 14); ctx.lineTo(14, 14); ctx.lineTo(14, 0)
-          ctx.closePath(); ctx.fill()
-        }
-      }
-
-      Canvas {
-        id: rightWing1
-        width: 14; height: 14
-        anchors.bottom: parent.bottom
-        anchors.right: parent.right
-        anchors.bottomMargin: -12
-        z: 10
-        onPaint: {
-          var ctx = getContext("2d")
-          ctx.reset()
-          ctx.fillStyle = Colors.outline_variant
-          ctx.beginPath()
-          ctx.moveTo(0, 0); ctx.lineTo(0, 2)
-          ctx.arc(0, 14, 12, Math.PI / 2, 0, false)
-          ctx.lineTo(12, 14); ctx.lineTo(14, 14)
-          ctx.arc(0, 14, 14, 0, Math.PI / 2, true)
-          ctx.closePath(); ctx.fill()
-        }
-      }
     }
 
-    Canvas {
-      id: leftWing
-      width: 14; height: 14
-      anchors.top: parent.top
-      anchors.left: parent.left
-      z: 10
-      onPaint: {
-        var ctx = getContext("2d")
-        ctx.reset()
-        ctx.fillStyle = Colors.topbar_gradient5
-        ctx.beginPath()
-        ctx.moveTo(0, 0); ctx.lineTo(0, 2)
-        ctx.arc(0, 14, 12, Math.PI / 2, 0, false)
-        ctx.lineTo(12, 14); ctx.lineTo(14, 14); ctx.lineTo(14, 0)
-        ctx.closePath(); ctx.fill()
-      }
-    }
-
-    Canvas {
-      id: leftWing1
-      width: 14; height: 14
-      anchors.top: parent.top
-      anchors.left: parent.left
-      z: 10
-      onPaint: {
-        var ctx = getContext("2d")
-        ctx.reset()
-        ctx.fillStyle = Colors.outline_variant
-        ctx.beginPath()
-        ctx.moveTo(0, 0); ctx.lineTo(0, 2)
-        ctx.arc(0, 14, 12, Math.PI / 2, 0, false)
-        ctx.lineTo(12, 14); ctx.lineTo(14, 14)
-        ctx.arc(0, 14, 14, 0, Math.PI / 2, true)
-        ctx.closePath(); ctx.fill()
-      }
-    }
   }
 }

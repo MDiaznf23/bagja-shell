@@ -23,70 +23,80 @@ PanelWindow {
   property bool isMenuOpen: false
   property bool anyPanelOpen: false
   anchors { top: true; left: true; right: true }
-  implicitHeight: 30 
+  implicitHeight: Theme.barHeight
+  readonly property real screenW: screen ? screen.width : 1920
+  readonly property real screenH: screen ? screen.height : 1080
   color: "transparent"
-  property int borderHeight: 2
+  property int borderHeight: 1
+
+  // Tooltip tepat di bawah tombolnya
+  function showTip(show, item, popup, content, hideTimer) {
+    if (show && !anyPanelOpen) {
+      var right = item.mapToItem(topPanel, item.width, 0).x
+      var half = (popup.implicitWidth + item.width) / 2
+      // Tetap di antara kedua lengkung sudut layar
+      var edge = Theme.sideWidth + Theme.screenRadius
+      var left = Math.max(edge, Math.min(right - half, topBar.width - edge - popup.implicitWidth))
+      popup.globalAnchorX = left + half
+      content.tooltipStart = left / topBar.width
+      content.tooltipEnd = (left + popup.implicitWidth) / topBar.width
+      hideTimer.stop()
+      popup.visible = true
+      popup.isShowing = true
+    } else {
+      popup.isShowing = false
+      hideTimer.restart()
+    }
+  }
 
   Timer {
     id: batteryHideTimer
-    interval: 200
+    interval: 240
     onTriggered: batteryPopup.visible = false
   }
 
   Timer {
     id: btHideTimer
-    interval: 200
+    interval: 240
     onTriggered: btPopup.visible = false
   }
 
-
   Timer {
     id: weatherHideTimer
-    interval: 200
+    interval: 240
     onTriggered: weatherPopup.visible = false
   }
 
   Timer {
     id: wifiHideTimer
-    interval: 200
+    interval: 240
     onTriggered: wifiPopup.visible = false
   }
 
   // Background 
-  Rectangle {
+  Item {
     id: topPanel
     anchors.fill: parent
-    antialiasing: true
-    layer.enabled: true
-    
-    gradient: Gradient {
-      orientation: Gradient.Horizontal 
-      GradientStop { position: 0.0; color: Colors.topbar_gradient1 }
-      GradientStop { position: 0.2; color: Colors.topbar_gradient2 }
-      GradientStop { position: 0.4; color: Colors.topbar_gradient3 }
-      GradientStop { position: 0.6; color: Colors.topbar_gradient4 }
-      GradientStop { position: 0.8; color: Colors.topbar_gradient5 }
-      GradientStop { position: 1.0; color: Colors.topbar_gradient6 }
-    }
-        
-    Rectangle {
-      anchors.bottom: parent.bottom
-      anchors.left: parent.left
-      anchors.right: parent.right
-      height: topBar.borderHeight            
-      border.width: 2 
-      border.color: Colors.outline_variant
 
-      anchors.leftMargin: 28 
-      anchors.rightMargin: 28
+    BezelFill {
+      anchors.fill: parent
+      screenW: topBar.screenW
+      screenH: topBar.screenH
+    }
+
+    Rectangle {
+      height: topBar.borderHeight
+      color: Theme.line
+      anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
+      anchors.leftMargin: Theme.sideWidth + Theme.screenRadius
+      anchors.rightMargin: Theme.sideWidth + Theme.screenRadius
     }
 
     RowLayout {
       anchors.fill: parent
-      anchors.leftMargin: 15 
-      anchors.rightMargin: 15
-      spacing: 11
-      transform: Translate { y: -1 }
+      anchors.leftMargin: 20
+      anchors.rightMargin: 20
+      spacing: 14
 
       Item {
         width: 20; height: 20
@@ -121,7 +131,7 @@ PanelWindow {
           Layout.alignment: Qt.AlignVCenter
           Layout.preferredWidth: workspaceLayout.width + 10 
           height: 20
-          color: Colors.isDark ? Colors.container_level_1 : Qt.alpha(Colors.container_level_1, 0.5)
+          color: "transparent"
           radius: 14
           
           property var workspaceList: []
@@ -159,7 +169,7 @@ PanelWindow {
 
               Item {
                 id: workspaceItem
-                width: hasApp ? (appRow.width+6) : (modelData.focused ? 14 : 10)
+                width: hasApp ? (appRow.width + 10) : (modelData.focused ? 24 : 8)
                 height: 14
 
                 property var workspaceData: modelData 
@@ -187,16 +197,16 @@ PanelWindow {
 
                 Rectangle{
                   anchors.fill: appRow
-                  anchors.topMargin: -1    
-                  anchors.bottomMargin: -1
+                  anchors.topMargin: -3
+                  anchors.bottomMargin: -3
                   anchors.leftMargin: -5 
                   anchors.rightMargin: -5
                   radius: 14
                   visible: parent.hasApp
 
                   color: workspaceItem.isFocused 
-                  ? Colors.isDark ? Qt.alpha(Colors.container_level_2, 0.8) : Qt.alpha(Colors.container_level_2, 0.9)
-                  : Qt.alpha(Colors.container_level_2_variant1, 0.5)
+                  ? Qt.alpha(Theme.accent, 0.30)
+                  : Theme.card
                   Behavior on color { ColorAnimation { duration: 200 } }
                 }
 
@@ -265,15 +275,15 @@ PanelWindow {
 
                 Rectangle {
                   anchors.centerIn: parent
-                  width: modelData.focused ? 14 : 8
-                  height: modelData.focused ? 14 : 8
-                  radius: 10
+                  width: modelData.focused ? 24 : 7
+                  height: 7
+                  radius: 3.5
               
                   visible: !parent.hasApp 
 
                   color: modelData.focused 
-                    ? Qt.alpha(Colors.container_level_2, 0.8) 
-                    : Qt.alpha(Colors.container_level_2_variant1, 0.7)
+                    ? Theme.accent
+                    : Qt.alpha(Theme.text, 0.45)
               
                   Behavior on width { NumberAnimation { duration: 200 } }
                   Behavior on color { ColorAnimation { duration: 200 } }
@@ -291,56 +301,34 @@ PanelWindow {
           }
         }
 
-        Rectangle {
-          width: dateLayout.implicitWidth + 15
-          Layout.alignment: Qt.AlignVCenter
-          height: 20
-          color: Colors.isDark ? Qt.alpha(Colors.container_level_1, 0.9) : Qt.alpha(Colors.container_level_1, 0.7)
-          radius: 15
-
-
-          Text {
-            id: dateLayout
-            anchors.centerIn: parent
-            text: Qt.formatDate(StateGlobals.clockDate, "ddd, dd MMM")
-            color: Colors.text_variant1
-            font.pixelSize: 11
-            font.family: "JetBrainsMono Nerd Font"
-          }
-        }
       }
 
-      RowLayout {
+      BarItem {
         id: weatherRow
-        spacing: 4
         Layout.alignment: Qt.AlignVCenter
+        icon: StateGlobals.weatherIconSource
+        label: StateGlobals.weatherText
+        interactive: false
+        onHoveredChanged: topBar.showTip(hovered && !topBar.isOpen && !topBar.isMenuOpen, weatherRow, weatherPopup, weatherContent, weatherHideTimer)
+      }
 
-        SvgIcon {
-          id: iconText
-          source: StateGlobals.weatherIconSource
-          size: 16
-          color: Colors.icon_on_container
-          Layout.alignment: Qt.AlignVCenter
-        }
+      Text {
+        id: windowTitle
+        Layout.maximumWidth: Math.max(0, Math.min(240, topBar.width / 2 - centerWidget.width / 2 - x - 24))
+        Layout.alignment: Qt.AlignVCenter
+        text: "Desktop"
+        color: Theme.textMuted
+        font.weight: Font.Medium
+        elide: Text.ElideRight
+        maximumLineCount: 1
+        font.family: Theme.font
+        font.pixelSize: 12
 
-        Text {
-          id: labelText
-          text: StateGlobals.weatherText
-          color: Colors.text_on_container
-          font.family: "JetBrainsMono Nerd Font"
-          font.pixelSize: 10
-          font.bold: true
-          HoverHandler {
-            onHoveredChanged: {
-              if (hovered && !topBar.isOpen && !topBar.isMenuOpen) {
-                weatherPopup.visible = true
-                weatherPopup.isShowing = true
-              } 
-              else {
-                weatherPopup.isShowing = false
-                weatherHideTimer.start()
-              }
-            }
+        Process {
+          command: ["bash", Quickshell.shellDir + "/scripts/xwindow-clickable.sh"]
+          running: true
+          stdout: SplitParser {
+            onRead: (data) => { windowTitle.text = data }
           }
         }
       }
@@ -352,7 +340,7 @@ PanelWindow {
 
       Row {
         id: trayRow
-        spacing: 4
+        spacing: 8
         Layout.alignment: Qt.AlignVCenter
 
         property int minVisible: 3
@@ -374,8 +362,8 @@ PanelWindow {
 
         // left : expand (default) or scroll left (expanded)
         Item {
-          width: SystemTray.items.values.length > trayRow.minVisible ? 16 : 0
-          height: 14
+          width: SystemTray.items.values.length > trayRow.minVisible ? 18 : 0
+          height: 16
           clip: true
 
           SvgIcon {
@@ -406,8 +394,8 @@ PanelWindow {
           model: trayRow.visibleItems
 
           Item {
-            width: 14
-            height: 14
+            width: 16
+            height: 16
             clip: true
 
             property var trayItem: modelData
@@ -415,12 +403,12 @@ PanelWindow {
             Image {
               id: trayIcon
               anchors.centerIn: parent
-              width: 12
-              height: 12
+              width: 16
+              height: 16
               source: parent.trayItem ? parent.trayItem.icon : ""
               fillMode: Image.PreserveAspectFit
               smooth: true
-              sourceSize: Qt.size(12, 12)
+              sourceSize: Qt.size(32, 32)
               cache: false
               asynchronous: true
               onStatusChanged: {
@@ -439,7 +427,6 @@ PanelWindow {
               }
             }
 
-
             MouseArea {
               anchors.fill: parent
               acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -453,8 +440,8 @@ PanelWindow {
 
         // for collapse
         Item {
-          width: trayRow.expanded ? 16 : 0
-          height: 14
+          width: trayRow.expanded ? 18 : 0
+          height: 16
           clip: true
 
           SvgIcon {
@@ -476,301 +463,81 @@ PanelWindow {
       }
 
       Row {
-        spacing: 4
-
-        Rectangle {
-          id: wifiRect
-          width: wifiLayout.width + 20
-          height: 20
-          color: Colors.isDark ? Qt.alpha(Colors.container_level_1, 0.9) : Qt.alpha(Colors.container_level_1, 0.7)
-          radius: 15
-
-          RowLayout {
-            id: wifiLayout
-            anchors.centerIn: parent
-            spacing: 4
-
-            SvgIcon {
-              source: Icons.url("wifi")
-              size: 14
-              color: Colors.text_variant1
-              Layout.alignment: Qt.AlignVCenter
-            }
-            Text {
-              text: StateGlobals.wifiDesc
-              color: Colors.text_variant1
-              font.family: "JetBrainsMono Nerd Font"
-              font.pixelSize: 9
-            }
-
-            HoverHandler {
-              id: wifiHover
-              onHoveredChanged: {
-                if (hovered && !topBar.isOpen && !topBar.anyPanelOpen) {
-                  var globalX = wifiRect.mapToGlobal(wifiRect.width, 0).x 
-                  wifiPopup.globalAnchorX = globalX
-
-                  var centerX = globalX - (wifiPopup.implicitWidth / 2 + wifiRect.width / 2)
-                  var tooltipWidth = wifiTooltipContent.implicitWidth + 28
-                  wifiTooltipContent.tooltipStart = centerX / topBar.width
-                  wifiTooltipContent.tooltipEnd = (centerX + tooltipWidth) / topBar.width
-
-                  wifiPopup.visible = true
-                  wifiPopup.isShowing = true
-                } else {
-                  wifiPopup.isShowing = false
-                  wifiHideTimer.start()
-                }
-              }
-            }
-          }
-        }
-
-        // Rectangle 2: Battery
-        Rectangle {
-          id: batteryRect
-          width: batLayout.width + 20
-          height: 20
-          color: Colors.isDark ? Qt.alpha(Colors.container_level_1, 0.9) : Qt.alpha(Colors.container_level_1, 0.7)
-          radius: 15
-
-          RowLayout {
-            id: batLayout
-            anchors.centerIn: parent
-            spacing: 4
-
-            SvgIcon {
-              source: StateGlobals.batIconSource
-              size: 14
-              color: Colors.text_variant1
-              Layout.alignment: Qt.AlignVCenter
-            }
-
-            Text {
-              text: StateGlobals.batDesc
-              color: Colors.text_variant1
-              font.family: "JetBrainsMono Nerd Font"
-              font.pixelSize: 9
-              HoverHandler {
-                onHoveredChanged: {
-                  if (hovered && !topBar.anyPanelOpen) {
-                    var globalX = batteryRect.mapToGlobal(batteryRect.width, 0).x 
-                    batteryPopup.globalAnchorX = globalX
-
-                    var centerX = globalX - (batteryPopup.implicitWidth / 2 + batteryRect.width / 2)
-                    var tooltipWidth = batteryTooltipContent.implicitWidth + 28
-                    batteryTooltipContent.tooltipStart = centerX / topBar.width
-                    batteryTooltipContent.tooltipEnd = (centerX + tooltipWidth) / topBar.width
-
-                    batteryPopup.visible = true
-                    batteryPopup.isShowing = true
-                  } else {
-                    batteryPopup.isShowing = false
-                    batteryHideTimer.start()
-                  }
-                }
-              }
-            }
-          }
-        }
-
-        Rectangle {
-          id: btRect
-          width: btLayout.implicitWidth + 19
-          height: 20
-          color: Colors.isDark ? Qt.alpha(Colors.container_level_1, 0.9) : Qt.alpha(Colors.container_level_1, 0.7)
-          radius: 15
-
-          RowLayout {
-            id: btLayout
-            anchors.centerIn: parent
-            spacing: 0
-
-            SvgIcon {
-              source: BluetoothService.iconSource
-              size: 13
-              color: Colors.text_variant1
-              Layout.alignment: Qt.AlignVCenter | Qt.AlignHCenter
-              HoverHandler {
-                onHoveredChanged: {
-                  if (hovered  && !topBar.anyPanelOpen) {
-                    var globalX = btRect.mapToGlobal(btRect.width, 0).x
-                    btPopup.globalAnchorX = globalX
-                    var centerX = globalX - (btPopup.implicitWidth / 2 + btRect.width / 2)
-                    var tooltipWidth = btTooltipContent.implicitWidth + 28
-                    btTooltipContent.tooltipStart = centerX / topBar.width
-                    btTooltipContent.tooltipEnd = (centerX + tooltipWidth) / topBar.width
-                    btPopup.visible = true
-                    btPopup.isShowing = true
-                  } 
-                  else {
-                    btPopup.isShowing = false
-                    btHideTimer.start()
-                  }
-                }
-              }
-            }
-          }
-        }
-
-        Rectangle {
-          width: 28
-          height: 20
-          color: Colors.isDark ? Qt.alpha(Colors.container_level_1, 0.9) : Qt.alpha(Colors.container_level_1, 0.7)
-          radius: 15
-          Layout.alignment: Qt.AlignVCenter
-
-          SvgIcon {
-            anchors.centerIn: parent
-            source: Icons.url("clipboard")
-            size: 14
-            color: Colors.text_variant1
-          }
-
-          MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: {
-              topBar.clipboardClicked()
-            }
-          }
-        }
-
-        Rectangle {
-          id: bellRect
-          width: bellLayout.width + 15
-          height: 20
-          color: Colors.isDark ? Qt.alpha(Colors.container_level_1, 0.9) : Qt.alpha(Colors.container_level_1, 0.7)
-          radius: 15
-
-          RowLayout {
-            id: bellLayout
-            anchors.centerIn: parent
-
-            SvgIcon {
-              source: Icons.url("bell")
-              size: 14
-              color: Colors.text_variant1
-              transform: Translate { y: 0.5 }
-            }
-          }
-
-          MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: topBar.notificationClicked()
-          }
-        }
-
-        Rectangle {
-          id: sysStatusRect
-          width: sysLayout.width + 15
-          height: 20
-          color: Colors.isDark ? Qt.alpha(Colors.container_level_1, 0.9) : Qt.alpha(Colors.container_level_1, 0.7)
-          radius: 15
-
-          RowLayout {
-            id: sysLayout
-            anchors.centerIn: parent
-            spacing: 8
-
-            Row {
-              spacing: 6
-              SvgIcon {
-                source: Icons.url("sun")
-                size: 13
-                color: Colors.text_variant1
-              }
-              SvgIcon {
-                source: StateGlobals.volIconSource
-                size: 13
-                color: Colors.text_variant1
-              }
-            }
-          }
-        } 
-      }
-
-      Row {
+        spacing: 2
         Layout.alignment: Qt.AlignVCenter
-        spacing: 4
+        Layout.rightMargin: -7
 
-        SvgIcon {
-          source: Icons.url("calendar")
-          size: 14
-          color: Colors.text
-          anchors.verticalCenter: parent.verticalCenter
+        BarItem {
+          id: wifiRect
+          icon: StateGlobals.wifiIconSource
+          backIcon: StateGlobals.wifiConnected ? Icons.url("wifi") : ""
+          interactive: false
+          onHoveredChanged: topBar.showTip(hovered && !topBar.isOpen, wifiRect, wifiPopup, wifiTooltipContent, wifiHideTimer)
         }
-
-        Text {
-          id: clock
-          color: Colors.text_variant1
-          font.family: "Iosevka Nerd Font"
-          font.pixelSize: 12
-          font.bold: true
-          text: Qt.formatTime(StateGlobals.clockDate, "hh:mm")
-          anchors.verticalCenter: parent.verticalCenter
+        BarItem {
+          id: batteryRect
+          icon: StateGlobals.batIconSource
+          label: StateGlobals.batDesc
+          interactive: false
+          onHoveredChanged: topBar.showTip(hovered, batteryRect, batteryPopup, batteryTooltipContent, batteryHideTimer)
         }
-      } 
-
-      SvgIcon {
-        source: Icons.url("menu")
-        size: 16
-        color: Colors.text_variant1
-        MouseArea {
-          anchors.fill: parent
-          cursorShape: Qt.PointingHandCursor
-          onClicked: topBar.panelClicked()
+        BarItem {
+          id: btRect
+          icon: BluetoothService.iconSource
+          interactive: false
+          onHoveredChanged: topBar.showTip(hovered, btRect, btPopup, btTooltipContent, btHideTimer)
         }
+        BarItem { icon: Icons.url("clipboard"); onClicked: topBar.clipboardClicked() }
+        BarItem { icon: Icons.url("bell"); onClicked: topBar.notificationClicked() }
+        BarItem { icon: StateGlobals.volIconSource; onClicked: topBar.panelClicked() }
+        BarItem { icon: Icons.url("menu"); onClicked: topBar.panelClicked() }
       }
     }
 
     Rectangle {
       id: centerWidget
-      anchors.centerIn: parent 
-      transform: Translate { y: -1 } 
-      width: Math.min(300, windowTitle.contentWidth + 24)
-      height: 22
-      color: "transparent"
-      radius: 12
+      anchors.centerIn: parent
+      width: clockRow.implicitWidth + 28
+      height: 26
+      radius: 13
+      color: clockArea.containsMouse || topBar.isOpen ? Theme.card : "transparent"
+      Behavior on color { ColorAnimation { duration: Theme.durFast } }
 
       Row {
+        id: clockRow
         anchors.centerIn: parent
-        spacing: 5
-
-        SvgIcon {
-          anchors.verticalCenter: parent.verticalCenter
-          source: Icons.url("app-window")
-          size: 14
-          color: Colors.text_variant3
-        }
-
+        spacing: 10
         Text {
           anchors.verticalCenter: parent.verticalCenter
-          id: windowTitle
-          font.family: "Iosevka Nerd Font"
-          text: "Desktop"
-          color: Colors.text_variant3
-          font.pixelSize: 12
-          font.bold: true
-
-          Process {
-            command: ["bash", Quickshell.shellDir + "/scripts/xwindow-clickable.sh"]
-            running: true
-            stdout: SplitParser {
-              onRead: (data) => { windowTitle.text = data }
-            }
-          }
+          text: Qt.formatDate(StateGlobals.clockDate, "ddd d MMM")
+          color: Theme.text
+          font.family: Theme.font
+          font.pixelSize: 13
+          font.weight: Font.Medium
+        }
+        Rectangle {
+          anchors.verticalCenter: parent.verticalCenter
+          width: 1
+          height: 12
+          color: Qt.alpha(Theme.text, 0.35)
+        }
+        Text {
+          id: clock
+          anchors.verticalCenter: parent.verticalCenter
+          text: Qt.formatTime(StateGlobals.clockDate, "HH:mm")
+          color: Theme.text
+          font.family: Theme.font
+          font.pixelSize: 13
+          font.weight: Font.Medium
         }
       }
 
       MouseArea {
+        id: clockArea
         anchors.fill: parent
+        hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
-        
-        onClicked: {
-          topBar.toggleClicked()
-        }
+        onClicked: topBar.toggleClicked()
       }
     }
   }
@@ -800,21 +567,11 @@ PanelWindow {
     Item {
       anchors.fill: parent
 
-      opacity: wifiPopup.isShowing ? 1 : 0
-
-      Behavior on opacity {
-        NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
-      }
-
-      transform: Translate {
-        y: wifiPopup.isShowing ? 0 : -10
-        Behavior on y {
-          NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
-        }
-      }
-
       WifiTooltip {
         id: wifiTooltipContent
+        open: wifiPopup.isShowing
+        screenW: topBar.screenW
+        screenH: topBar.screenH
         anchors.centerIn: parent
         
       }
@@ -825,12 +582,13 @@ PanelWindow {
     id: weatherPopup
     visible: false
     property bool isShowing: false
+    property real globalAnchorX: 0
 
     anchor {
       window: topBar
       edges: Edges.Bottom
       rect: Qt.rect(
-        weatherRow.x,
+        weatherPopup.globalAnchorX - (weatherPopup.implicitWidth + weatherRow.width) / 2,
         0,
         0,
         topBar.implicitHeight - topBar.borderHeight
@@ -845,27 +603,15 @@ PanelWindow {
       id: animatedContainer
       anchors.fill: parent
 
-      opacity: weatherPopup.isShowing ? 1 : 0
-      Behavior on opacity {
-        NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
-      }
-
-      transform: Translate {
-        y: weatherPopup.isShowing ? 0 : -10
-        Behavior on y {
-          NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
-        }
-      }
-
       WeatherTooltip {
         id: weatherContent
+        open: weatherPopup.isShowing
+        screenW: topBar.screenW
+        screenH: topBar.screenH
         anchors.centerIn: parent
-        tooltipStart: weatherRow.x / topPanel.width
-        tooltipEnd: (weatherRow.x + 260) / topPanel.width
       }
     }
   } 
-
 
   PopupWindow {
     id: batteryPopup
@@ -892,20 +638,11 @@ PanelWindow {
     Item {
       anchors.fill: parent
 
-      opacity: batteryPopup.isShowing ? 1 : 0
-      Behavior on opacity {
-        NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
-      }
-
-      transform: Translate {
-        y: batteryPopup.isShowing ? 0 : -10
-        Behavior on y {
-          NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
-        }
-      }
-
       BatteryTooltip {
         id: batteryTooltipContent
+        open: batteryPopup.isShowing
+        screenW: topBar.screenW
+        screenH: topBar.screenH
         anchors.centerIn: parent
       }
     }
@@ -934,15 +671,12 @@ PanelWindow {
 
     Item {
       anchors.fill: parent
-      opacity: btPopup.isShowing ? 1 : 0
-      Behavior on opacity { NumberAnimation { duration: 150; easing.type: Easing.OutCubic } }
-      transform: Translate {
-        y: btPopup.isShowing ? 0 : -10
-        Behavior on y { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-      }
 
       BluetoothTooltip {
         id: btTooltipContent
+        open: btPopup.isShowing
+        screenW: topBar.screenW
+        screenH: topBar.screenH
         anchors.centerIn: parent
       }
     }

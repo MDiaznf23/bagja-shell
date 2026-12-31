@@ -2061,6 +2061,8 @@ Singleton {
     // ================================================================
     function get(semanticKey, fallback) {
       var _ = _reloadTick
+      var themed = Theme.pick(semanticKey)
+      if (themed !== undefined) return themed
         var engineMap = mappings[engine]
         if (!engineMap) return fallback ?? "transparent"
         var modeMap = engineMap[mode]

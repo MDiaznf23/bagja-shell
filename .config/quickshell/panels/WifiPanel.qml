@@ -4,13 +4,14 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import "../services"
+import "../components"
 import ".."
 
 PanelWindow {
   id: root
 
-  implicitWidth: 280
-  implicitHeight: 320
+  implicitWidth: 320
+  implicitHeight: 380
 
   property bool isShowing: false
   property var networks: []
@@ -102,7 +103,7 @@ PanelWindow {
   }
 
   margins {
-    top: 28
+    top: Theme.barHeight - 1
   }
 
   color: "transparent"
@@ -118,65 +119,29 @@ PanelWindow {
     onClicked: root.requestClose()
   }
 
-  Rectangle {
+  AttachedPanel {
     id: mainRect
+    side: "topRight"
+    open: root.isShowing
+    originX: x
+    originY: Theme.barHeight - 1
+    screenW: root.width
+    screenH: root.height + Theme.barHeight - 1
     width: root.implicitWidth
     height: root.implicitHeight
     anchors.top: parent.top
     anchors.right: parent.right
-    anchors.rightMargin: 13
-    color: "transparent"
+    anchors.rightMargin: Theme.sideWidth - 1
 
-    MouseArea {
+    Item {
       anchors.fill: parent
-      onClicked: {}
-    }
-
-    Rectangle {
-      id: topPatch
-      height: 12
-      antialiasing: true
-      layer.enabled: true
-      gradient: Gradient {
-        orientation: Gradient.Horizontal 
-        GradientStop { position: 0.1; color: Colors.topbar_gradient5 }
-        GradientStop { position: 0.95; color: Colors.topbar_gradient6 }
-      }
-      anchors.top: parent.top
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.leftMargin: 12
-      z: 5
-    }
-
-    opacity: root.isShowing ? 1 : 0
-    Behavior on opacity {
-      NumberAnimation { duration: 250; easing.type: Easing.OutCubic }
-    }
-
-    transform: Translate {
-      y: root.isShowing ? 0 : -(root.implicitHeight + 50)
-      Behavior on y {
-        NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
-      }
-    }
-
-    Rectangle {
-      anchors.fill: parent
-      anchors.leftMargin: 12
-      anchors.bottomMargin: 12
-      gradient: Gradient {
-        orientation: Gradient.Horizontal 
-        GradientStop { position: 0.1; color: Colors.topbar_gradient5 }
-        GradientStop { position: 0.8; color: Colors.topbar_gradient6 }
-      }
-      radius: 12
-      border.color: Colors.outline_variant
-      border.width: 2
 
       ColumnLayout {
         anchors.fill: parent
-        anchors.margins: 12
+        anchors.leftMargin: Theme.pad
+        anchors.rightMargin: Theme.padBar
+        anchors.topMargin: Theme.padTop
+        anchors.bottomMargin: Theme.pad
         spacing: 10
 
         // Header
@@ -184,6 +149,7 @@ PanelWindow {
           Layout.fillWidth: true
 
           Text {
+            font.family: Theme.font
             text: "Wifi"
             color: Colors.text_variant1
             font.pixelSize: 14
@@ -198,6 +164,7 @@ PanelWindow {
             radius: 4
 
             Text {
+              font.family: Theme.iconFont
               id: scanIcon
               anchors.centerIn: parent
               text: "󰑐"
@@ -236,6 +203,7 @@ PanelWindow {
             color: closeArea.containsMouse ? Colors.close_btn_hovered : "transparent"
             radius: 4
             Text {
+              font.family: Theme.font
               anchors.centerIn: parent
               text: "✕"
               color: Colors.close_btn_icon
@@ -272,6 +240,7 @@ PanelWindow {
             model: root.networks
 
             Text {
+              font.family: Theme.font
               anchors.centerIn: parent
               text: scanProcess.running ? "Scanning..." : "No Networks"
               color: Colors.text
@@ -286,7 +255,7 @@ PanelWindow {
               width: networkList.width
               height: 55
               color: netArea.containsMouse 
-              ? Colors.isDark ? Colors.net_item_hovered : Qt.alpha(Colors.net_item_hovered, 0.3) 
+              ? Colors.net_item_hovered 
               : Colors.net_item_bg
               radius: 6
 
@@ -327,6 +296,7 @@ PanelWindow {
                 spacing: 8
 
                 Text {
+                  font.family: Theme.iconFont
                   Layout.alignment: Qt.AlignVCenter
                   topPadding: -2
                   text: {
@@ -345,6 +315,7 @@ PanelWindow {
                   spacing: 0
 
                   Text {
+                    font.family: Theme.font
                     text: netItem.modelData.ssid
                     color: Colors.net_ssid_text
                     font.pixelSize: 12
@@ -353,14 +324,16 @@ PanelWindow {
                   }
 
                   Text {
+                    font.family: Theme.font
                     visible: netItem.modelData.connected
                     text: "Connected"
                     color: Colors.net_connected_text
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                   }
                 }
 
                 Text {
+                  font.family: Theme.iconFont
                   visible: netItem.modelData.secured
                   text: "󰌾"
                   color: Colors.net_lock_icon
@@ -374,10 +347,11 @@ PanelWindow {
                   Behavior on color { ColorAnimation { duration: 150 } }
 
                   Text {
+                    font.family: Theme.font
                     anchors.centerIn: parent
                     text: netItem.modelData.connected ? "On" : "Off"
                     color: modelData.connected ? Colors.net_toggle_active_text : Colors.net_toggle_inactive_text
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                     font.bold: true
                   }
 
@@ -419,7 +393,7 @@ PanelWindow {
                   anchors.centerIn: parent
                   text: "󰁍"
                   font.pixelSize: 14
-                  font.family: "JetBrainsMono Nerd Font"
+                  font.family: Theme.iconFont
                   color: Colors.pwd_back_btn_icon
                 }
 
@@ -433,6 +407,7 @@ PanelWindow {
               }
 
               Text {
+                font.family: Theme.font
                 text: root.pendingSSID
                 color: Colors.pwd_ssid_text
                 font.pixelSize: 12
@@ -465,7 +440,7 @@ PanelWindow {
                   echoMode: showPasswordToggle.checked ? TextInput.Normal : TextInput.Password
                   color: Colors.pwd_input_text
                   font.pixelSize: 12
-                  font.family: "JetBrainsMono Nerd Font"
+                  font.family: Theme.font
                   selectedTextColor: Colors.pwd_input_selected
                   selectionColor: Colors.pwd_input_selection
                   Keys.onReturnPressed: doConnect()
@@ -480,7 +455,7 @@ PanelWindow {
                     anchors.centerIn: parent
                     text: showPasswordToggle.checked ? "󰈈" : "󰈉"
                     font.pixelSize: 13
-                    font.family: "JetBrainsMono Nerd Font"
+                    font.family: Theme.iconFont
                     color: Colors.pwd_eye_icon
                   }
 
@@ -503,6 +478,7 @@ PanelWindow {
               Behavior on color { ColorAnimation { duration: 100 } }
 
               Text {
+                font.family: Theme.font
                 anchors.centerIn: parent
                 text: "Connect"
                 color: connectBtnHover.containsMouse
@@ -526,109 +502,6 @@ PanelWindow {
         }
       }
 
-      Rectangle {
-        id: rightPatch
-        width: 12
-        height: parent.height
-        color: Colors.rightbar_gradient1 
-        anchors.right: parent.right
-        anchors.rightMargin: -2
-        z: 5
-      }
-
-      Canvas {
-        id: rightWing
-        width: 14; height: 14
-        anchors.bottom: parent.bottom
-        anchors.right: parent.right
-        anchors.bottomMargin: -12
-        anchors.rightMargin: 0
-        z: 10
-        onPaint: {
-          var ctx = getContext("2d")
-          ctx.reset()
-          ctx.fillStyle = Colors.rightbar_gradient1
-          ctx.beginPath()
-          ctx.moveTo(0, 0)
-          ctx.lineTo(0, 2)
-          ctx.arc(0, 14, 12, Math.PI / 2, 0, false)
-          ctx.lineTo(12, 14)
-          ctx.lineTo(14, 14)
-          ctx.lineTo(14, 0)
-          ctx.closePath()
-          ctx.fill()
-        }
-      }
-
-      Canvas {
-        id: rightWing1
-        width: 14; height: 14
-        anchors.bottom: parent.bottom
-        anchors.right: parent.right
-        anchors.bottomMargin: -12
-        anchors.rightMargin: 0
-        z: 10
-        onPaint: {
-          var ctx = getContext("2d")
-          ctx.reset()
-          ctx.fillStyle = Colors.outline_variant
-          ctx.beginPath()
-          ctx.moveTo(0, 0)
-          ctx.lineTo(0, 2)
-          ctx.arc(0, 14, 12, Math.PI / 2, 0, false)
-          ctx.lineTo(12, 14)
-          ctx.lineTo(14, 14)
-          ctx.arc(0, 14, 14, 0, Math.PI / 2, true)
-          ctx.closePath()
-          ctx.fill()
-        }
-      }
-    }
-
-    Canvas {
-      id: leftWing
-      width: 14; height: 14
-      anchors.top: parent.top
-      anchors.left: parent.left
-      anchors.leftMargin: 0
-      z: 10
-      onPaint: {
-        var ctx = getContext("2d")
-        ctx.reset()
-        ctx.fillStyle = Colors.rightbar_gradient3
-        ctx.beginPath()
-        ctx.moveTo(0, 0)
-        ctx.lineTo(0, 2)
-        ctx.arc(0, 14, 12, Math.PI / 2, 0, false)
-        ctx.lineTo(12, 14)
-        ctx.lineTo(14, 14)
-        ctx.lineTo(14, 0)
-        ctx.closePath()
-        ctx.fill()
-      }
-    }
-
-    Canvas {
-      id: leftWing1
-      width: 14; height: 14
-      anchors.top: parent.top
-      anchors.left: parent.left
-      anchors.leftMargin: 0
-      z: 10
-      onPaint: {
-        var ctx = getContext("2d")
-        ctx.reset()
-        ctx.fillStyle = Colors.outline_variant
-        ctx.beginPath()
-        ctx.moveTo(0, 0)
-        ctx.lineTo(0, 2)
-        ctx.arc(0, 14, 12, Math.PI / 2, 0, false)
-        ctx.lineTo(12, 14)
-        ctx.lineTo(14, 14)
-        ctx.arc(0, 14, 14, 0, Math.PI / 2, true)
-        ctx.closePath()
-        ctx.fill()
-      }
     }
 
     // ── Toast Notification ──
@@ -642,7 +515,7 @@ PanelWindow {
       radius: 16
       
       color: Colors.toast_bg
-      border.color: root.isToastError ? "#FF5252" : Colors.toast_border
+      border.color: root.isToastError ? Colors.error : Colors.toast_border
       border.width: 1
       
       opacity: root.showToast ? 1 : 0
@@ -650,6 +523,7 @@ PanelWindow {
       Behavior on opacity { NumberAnimation { duration: 250; easing.type: Easing.OutCubic } }
 
       Text {
+        font.family: Theme.font
         id: toastLabel
         anchors.centerIn: parent
         text: root.toastMsg

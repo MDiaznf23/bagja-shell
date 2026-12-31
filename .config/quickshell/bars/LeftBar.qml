@@ -1,65 +1,55 @@
 import QtQuick
 import Quickshell
 import Quickshell.Wayland
-import Qt5Compat.GraphicalEffects
 import "../panels"
-
+import "../components"
 import "../services"
 import ".."
 
 PanelWindow {
   id: leftBar
   anchors { top: true; bottom: true; left: true }
-  implicitWidth: 15
+  implicitWidth: Theme.sideWidth
   color: "transparent"
 
   property bool isShowing: false
   property bool menuVisible: false
   property bool launcherVisible: false
 
+  readonly property real screenW: screen ? screen.width : 1920
+  readonly property real screenH: screen ? screen.height : 1080
+
   function closeMediaPopup() {
     mediaPopup.visible = false
   }
 
-  Connections {
-    target: leftBar
-    function onMenuVisibleChanged() {
-      if (menuVisible) mediaPopup.visible = false
-    }
-    function onLauncherVisibleChanged() {
-      if (launcherVisible) mediaPopup.visible = false
-    }
-  } 
+  onMenuVisibleChanged: if (menuVisible) mediaPopup.visible = false
+  onLauncherVisibleChanged: if (launcherVisible) mediaPopup.visible = false
+
+  BezelFill {
+    anchors.fill: parent
+    originY: Theme.barHeight
+    screenW: leftBar.screenW
+    screenH: leftBar.screenH
+  }
 
   Rectangle {
-    anchors.fill: parent
-    antialiasing: true
-    layer.enabled: true
-    
-    gradient: Gradient {
-      orientation: Gradient.Vertical
-      GradientStop { position: 0.0;  color: Colors.leftbar_gradient1  }
-      GradientStop { position: 0.2;  color: Colors.leftbar_gradient2  }
-      GradientStop { position: 0.3;  color: Colors.leftbar_gradient3  }
-      GradientStop { position: 0.4;  color: Colors.leftbar_gradient4  }
-      GradientStop { position: 0.46; color: Colors.leftbar_gradient5  }
-      GradientStop { position: 0.6;  color: Colors.leftbar_gradient6  }
-      GradientStop { position: 0.7;  color: Colors.leftbar_gradient7  }
-      GradientStop { position: 0.8;  color: Colors.leftbar_gradient8  }
-      GradientStop { position: 0.9;  color: Colors.leftbar_gradient9  }
-      GradientStop { position: 1.0;  color: Colors.leftbar_gradient10 }
-    }
+    width: 1
+    color: Theme.line
+    anchors { right: parent.right; top: parent.top; bottom: parent.bottom }
+    anchors.topMargin: Theme.screenRadius
+    anchors.bottomMargin: Theme.sideWidth + Theme.screenRadius
+  }
 
-    Rectangle {
-      anchors.right: parent.right
-      anchors.top: parent.top
-      anchors.bottom: parent.bottom
-      width: 2
-      border.width: 2 
-      border.color: Colors.outline_variant
-      anchors.topMargin: 13
-      anchors.bottomMargin: 13
-    }
+  // Penanda kecil: di sini ada panel media
+  Rectangle {
+    anchors.centerIn: parent
+    width: 4
+    height: hoverArea.containsMouse ? 56 : 40
+    radius: 2
+    color: hoverArea.containsMouse ? Theme.accent : Qt.alpha(Theme.text, 0.35)
+    Behavior on height { NumberAnimation { duration: Theme.durFast } }
+    Behavior on color { ColorAnimation { duration: Theme.durFast } }
   }
 
   MouseArea {
@@ -70,21 +60,19 @@ PanelWindow {
     onEntered: {
       hideTimer.stop()
       closeDelayTimer.stop()
-      isShowing = true
-      if (!menuVisible && !launcherVisible)
+      if (!menuVisible && !launcherVisible) {
         mediaPopup.visible = true
+        isShowing = true
+      }
     }
-
-    onExited: {
-      hideTimer.restart()
-    }
+    onExited: hideTimer.restart()
   }
 
   Timer {
     id: hideTimer
     interval: 200
     onTriggered: {
-      if (!popupHoverArea.containsMouse && !mediaContent.showDropdown) {
+      if (!popupHover.hovered && !mediaContent.showDropdown) {
         isShowing = false
         closeDelayTimer.start()
       }
@@ -93,289 +81,52 @@ PanelWindow {
 
   Timer {
     id: closeDelayTimer
-    interval: 200
-    onTriggered: {
-      if (!mediaContent.showDropdown) {
-        mediaPopup.visible = false
-      }
-    }
+    interval: Theme.durPanel
+    onTriggered: if (!mediaContent.showDropdown) mediaPopup.visible = false
   }
 
   PopupWindow {
     id: mediaPopup
     visible: false
-    implicitWidth: mediaContent.implicitWidth + 30
-    implicitHeight: mediaContent.implicitHeight + 30 + 12
+    onVisibleChanged: if (!visible) leftBar.isShowing = false
+    implicitWidth: mediaContent.implicitWidth + Theme.padBar + Theme.pad
+    implicitHeight: mediaContent.implicitHeight + 2 * Theme.pad + 2 * Theme.ear
     color: "transparent"
 
     anchor {
       window: leftBar
       edges: Edges.Right
       rect: Qt.rect(
-        -2, 
-        (leftBar.height - implicitHeight) / 2 - (implicitHeight / 2), 
-        leftBar.implicitWidth, 
-        implicitHeight
+        -1,
+        (leftBar.height - mediaPopup.implicitHeight) / 2 - (mediaPopup.implicitHeight / 2),
+        leftBar.implicitWidth,
+        mediaPopup.implicitHeight
       )
     }
 
-    function leftbarColorAt(p) {
-      var stops = [
-        {pos: 0.0,  color: Colors.leftbar_gradient1},
-        {pos: 0.2,  color: Colors.leftbar_gradient2},
-        {pos: 0.3,  color: Colors.leftbar_gradient3},
-        {pos: 0.4,  color: Colors.leftbar_gradient4},
-        {pos: 0.46, color: Colors.leftbar_gradient5},
-        {pos: 0.6,  color: Colors.leftbar_gradient6},
-        {pos: 0.7,  color: Colors.leftbar_gradient7},
-        {pos: 0.8,  color: Colors.leftbar_gradient8},
-        {pos: 0.9,  color: Colors.leftbar_gradient9},
-        {pos: 1.0,  color: Colors.leftbar_gradient10},
-      ]
-      if (p <= 0) return stops[0].color
-      if (p >= 1) return stops[stops.length-1].color
-      for (var i = 0; i < stops.length - 1; i++) {
-        if (p >= stops[i].pos && p <= stops[i+1].pos) {
-          var t = (p - stops[i].pos) / (stops[i+1].pos - stops[i].pos)
-          return Qt.rgba(
-            stops[i].color.r + t * (stops[i+1].color.r - stops[i].color.r),
-            stops[i].color.g + t * (stops[i+1].color.g - stops[i].color.g),
-            stops[i].color.b + t * (stops[i+1].color.b - stops[i].color.b),
-            1.0
-          )
-        }
+    AttachedPanel {
+      side: "left"
+      open: leftBar.isShowing
+      y: Theme.ear
+      width: parent.width
+      height: parent.height - 2 * Theme.ear
+      originX: Theme.sideWidth - 1
+      originY: Theme.barHeight + (leftBar.height - mediaPopup.implicitHeight) / 2 + Theme.ear
+      screenW: leftBar.screenW
+      screenH: leftBar.screenH
+
+      Media {
+        id: mediaContent
+        x: Theme.padBar
+        y: Theme.pad
       }
     }
 
-    property real screenHeight: leftBar.screen ? leftBar.screen.height : Quickshell.screens[0].height
-    property real popupY: (screenHeight - mediaPopup.implicitHeight) / 2
-    property real wStart: Math.max(0, popupY / screenHeight)
-    property real wEnd: Math.min(1, (popupY + mediaPopup.implicitHeight) / screenHeight)
-
-    Item {
-      id: animatedContainer
-      anchors.fill: parent
-      anchors.topMargin: 12
-      anchors.bottomMargin: 12
-
-      opacity: mediaPopup.visible ? 1 : 0
-
-      Behavior on opacity {
-        NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
-      }
-
-      Item {
-        id: slideContent
-        anchors.fill: parent
-
-        transform: Translate {
-          x: isShowing ? 0 : -200
-          Behavior on x {
-            NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
-          }
-        }
-
-        MouseArea {
-          id: popupHoverArea
-          anchors.fill: parent
-          anchors.bottomMargin: -12
-          hoverEnabled: true
-
-          onEntered: {
-            hideTimer.stop()
-            closeDelayTimer.stop()
-          }
-
-          onExited: {
-            if (!mediaContent.showDropdown) {
-              hideTimer.restart()
-            }
-          }
-        }
-
-        Rectangle {
-          anchors.fill: parent
-          antialiasing: true
-          layer.enabled: true
-
-          gradient: Gradient {
-            orientation: Gradient.Vertical
-            GradientStop { position: 0.0;   color: mediaPopup.leftbarColorAt(mediaPopup.wStart) }
-            GradientStop { position: (0.2  - mediaPopup.wStart) / (mediaPopup.wEnd - mediaPopup.wStart); color: mediaPopup.leftbarColorAt(0.2) }
-            GradientStop { position: (0.3  - mediaPopup.wStart) / (mediaPopup.wEnd - mediaPopup.wStart); color: mediaPopup.leftbarColorAt(0.3) }
-            GradientStop { position: (0.4 - mediaPopup.wStart) / (mediaPopup.wEnd - mediaPopup.wStart); color: mediaPopup.leftbarColorAt(0.4) }
-            GradientStop { position: (0.46 - mediaPopup.wStart) / (mediaPopup.wEnd - mediaPopup.wStart); color: mediaPopup.leftbarColorAt(0.46) }
-            GradientStop { position: (0.6  - mediaPopup.wStart) / (mediaPopup.wEnd - mediaPopup.wStart); color: mediaPopup.leftbarColorAt(0.6) }
-            GradientStop { position: (0.7  - mediaPopup.wStart) / (mediaPopup.wEnd - mediaPopup.wStart); color: mediaPopup.leftbarColorAt(0.7) }
-            GradientStop { position: (0.8  - mediaPopup.wStart) / (mediaPopup.wEnd - mediaPopup.wStart); color: mediaPopup.leftbarColorAt(0.8) }
-            GradientStop { position: (0.9  - mediaPopup.wStart) / (mediaPopup.wEnd - mediaPopup.wStart); color: mediaPopup.leftbarColorAt(0.9) }
-            GradientStop { position: 1.0;   color: mediaPopup.leftbarColorAt(mediaPopup.wEnd) }
-          }
-          radius: 12
-          border.color: Colors.outline_variant
-          border.width: 2
-          clip: true
-
-          Media {
-            id: mediaContent
-            anchors.centerIn: parent
-          }
-        }
-
-        Rectangle {
-          id: leftMedia
-          height: parent.height
-          width: 12
-          antialiasing: true
-          layer.enabled: true
-
-          gradient: Gradient {
-            orientation: Gradient.Vertical
-            GradientStop { position: 0.0;   color: mediaPopup.leftbarColorAt(mediaPopup.wStart) }
-            GradientStop { position: (0.2  - mediaPopup.wStart) / (mediaPopup.wEnd - mediaPopup.wStart); color: mediaPopup.leftbarColorAt(0.2) }
-            GradientStop { position: (0.3  - mediaPopup.wStart) / (mediaPopup.wEnd - mediaPopup.wStart); color: mediaPopup.leftbarColorAt(0.3) }
-            GradientStop { position: (0.4 - mediaPopup.wStart) / (mediaPopup.wEnd - mediaPopup.wStart); color: mediaPopup.leftbarColorAt(0.4) }
-            GradientStop { position: (0.46 - mediaPopup.wStart) / (mediaPopup.wEnd - mediaPopup.wStart); color: mediaPopup.leftbarColorAt(0.46) }
-            GradientStop { position: (0.6  - mediaPopup.wStart) / (mediaPopup.wEnd - mediaPopup.wStart); color: mediaPopup.leftbarColorAt(0.6) }
-            GradientStop { position: (0.7  - mediaPopup.wStart) / (mediaPopup.wEnd - mediaPopup.wStart); color: mediaPopup.leftbarColorAt(0.7) }
-            GradientStop { position: (0.8  - mediaPopup.wStart) / (mediaPopup.wEnd - mediaPopup.wStart); color: mediaPopup.leftbarColorAt(0.8) }
-            GradientStop { position: (0.9  - mediaPopup.wStart) / (mediaPopup.wEnd - mediaPopup.wStart); color: mediaPopup.leftbarColorAt(0.9) }
-            GradientStop { position: 1.0;   color: mediaPopup.leftbarColorAt(mediaPopup.wEnd) }
-          }
-          anchors.top: parent.top
-          anchors.left: parent.left
-          z: 10
-        }
-
-        Canvas {
-          id: bottomwingMedia
-          width: 14
-          height: 14
-          anchors.bottom: parent.bottom
-          anchors.left: parent.left
-          anchors.leftMargin: -2
-          anchors.bottomMargin: -12
-          z: 10
-          transform: Scale {
-            origin.x: 7
-            origin.y: 7
-            xScale: -1
-          }
-          onPaint: {
-            var ctx = getContext("2d")
-            ctx.reset()
-            ctx.fillStyle = Colors.leftbar_gradient6
-            ctx.lineWidth = 2
-            ctx.beginPath()
-            ctx.moveTo(0, 0)
-            ctx.lineTo(0, 2)
-            ctx.arc(0, 12, 10, Math.PI/2, 0, false)
-            ctx.lineTo(10, 12)
-            ctx.lineTo(12, 12)
-            ctx.lineTo(12, 0)
-            ctx.lineTo(0, 0)
-            ctx.closePath()
-            ctx.fill()
-          }
-        }
-
-        Canvas {
-          id: bottomwingMedia1
-          width: 14
-          height: 14
-          anchors.bottom: parent.bottom
-          anchors.left: parent.left
-          anchors.leftMargin: -2
-          anchors.bottomMargin: -12
-          z: 10
-          transform: Scale {
-            origin.x: 7
-            origin.y: 7
-            xScale: -1
-          }
-          onPaint: {
-            var ctx = getContext("2d")
-            ctx.reset()
-            ctx.fillStyle = Colors.outline_variant
-            ctx.lineWidth = 2
-            ctx.beginPath()
-            ctx.moveTo(0, 0)
-            ctx.lineTo(0, 2)
-            ctx.arc(0, 12, 10, Math.PI/2, 0, false)
-            ctx.lineTo(10, 12)
-            ctx.lineTo(12, 12)
-            ctx.arc(0, 12, 12, 0, Math.PI/2, true)
-            ctx.lineTo(0, 0)
-            ctx.closePath()
-            ctx.fill()
-          }
-        }
-
-        Canvas {
-          id: topwingMedia
-          width: 14
-          height: 14
-          anchors.top: parent.top
-          anchors.left: parent.left
-          anchors.leftMargin: -2
-          anchors.topMargin: -12
-          z: 10
-          transform: Scale {
-            origin.x: 7
-            origin.y: 7
-            xScale: -1
-            yScale: -1
-          }
-          onPaint: {
-            var ctx = getContext("2d")
-            ctx.reset()
-            ctx.fillStyle = Colors.leftbar_gradient5
-            ctx.lineWidth = 2
-            ctx.beginPath()
-            ctx.moveTo(0, 0)
-            ctx.lineTo(0, 2)
-            ctx.arc(0, 12, 10, Math.PI/2, 0, false)
-            ctx.lineTo(10, 12)
-            ctx.lineTo(12, 12)
-            ctx.lineTo(12, 0)
-            ctx.lineTo(0, 0)
-            ctx.closePath()
-            ctx.fill()
-          }
-        }
-
-        Canvas {
-          id: topwingMedia1
-          width: 14
-          height: 14
-          anchors.top: parent.top
-          anchors.left: parent.left
-          anchors.leftMargin: -2
-          anchors.topMargin: -12
-          z: 10
-          transform: Scale {
-            origin.x: 7
-            origin.y: 7
-            xScale: -1
-            yScale: -1
-          }
-          onPaint: {
-            var ctx = getContext("2d")
-            ctx.reset()
-            ctx.fillStyle = Colors.outline_variant
-            ctx.lineWidth = 2
-            ctx.beginPath()
-            ctx.moveTo(0, 0)
-            ctx.lineTo(0, 2)
-            ctx.arc(0, 12, 10, Math.PI/2, 0, false)
-            ctx.lineTo(10, 12)
-            ctx.lineTo(12, 12)
-            ctx.arc(0, 12, 12, 0, Math.PI/2, true)
-            ctx.lineTo(0, 0)
-            ctx.closePath()
-            ctx.fill()
-          }
-        }
+    HoverHandler {
+      id: popupHover
+      onHoveredChanged: {
+        if (hovered) { hideTimer.stop(); closeDelayTimer.stop() }
+        else hideTimer.restart()
       }
     }
   }

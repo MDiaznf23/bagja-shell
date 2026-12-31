@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import "../services"
+import "../components"
 import ".."
 
 PanelWindow {
@@ -52,13 +53,19 @@ PanelWindow {
     width: 360
     height: contentCol.implicitHeight + 40
     radius: 16
-    gradient: Gradient {
-      orientation: Gradient.Horizontal
-      GradientStop { position: 0.0; color: Colors.background }
-      GradientStop { position: 0.9; color: Colors.background_variant1 }
+    color: "transparent"
+
+    BezelFill {
+      anchors.fill: parent
+      radius: Theme.radiusPanel
+      outlined: true
+      originX: panel.x
+      originY: panel.y
+      screenW: snapshotWindow.width
+      screenH: snapshotWindow.height
     }
     border.color: Colors.outline_variant
-    border.width: 2
+    border.width: 0
 
     opacity: isShowing ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
@@ -72,6 +79,7 @@ PanelWindow {
       spacing: 14
 
       Text {
+        font.family: Theme.font
         Layout.alignment: Qt.AlignHCenter
         text: "󰉏  Snapshot Session"
         font.pixelSize: 15
@@ -80,9 +88,10 @@ PanelWindow {
       }
 
       Text {
+        font.family: Theme.font
           Layout.alignment: Qt.AlignHCenter
           text: "Stay on current workspace while saving"
-          font.pixelSize: 10
+          font.pixelSize: 11
           color: Colors.text_variant1
       }
 
@@ -91,9 +100,9 @@ PanelWindow {
         Layout.fillWidth: true
         height: 40
         radius: 10
-        color: Qt.alpha(Colors.snapshot_input_bg, 0.8)
+        color: Colors.snapshot_input_bg
         border.color: sessionNameInput.activeFocus ? Colors.snapshot_input_border : Colors.outline_variant
-        border.width: 2
+        border.width: 1
         Behavior on border.color { ColorAnimation { duration: 150 } }
 
         RowLayout {
@@ -102,12 +111,14 @@ PanelWindow {
           anchors.rightMargin: 12
 
           Text {
+            font.family: Theme.iconFont
             text: "󰑕"
             font.pixelSize: 16
             color: Colors.text_variant1
           }
 
           TextInput {
+            font.family: Theme.font
             id: sessionNameInput
             Layout.fillWidth: true
             font.pixelSize: 13
@@ -126,6 +137,7 @@ PanelWindow {
             }
 
             Text {
+              font.family: Theme.font
               visible: parent.text === ""
               text: "Session name..."
               color: Colors.snapshot_input_placeholder
@@ -140,9 +152,9 @@ PanelWindow {
         Layout.fillWidth: true
         height: 40
         radius: 10
-        color: Qt.alpha(Colors.snapshot_input_bg, 0.8)
+        color: Colors.snapshot_input_bg
         border.color: sessionIconInput.activeFocus ? Colors.snapshot_input_border : Colors.outline_variant
-        border.width: 2
+        border.width: 1
         Behavior on border.color { ColorAnimation { duration: 150 } }
 
         RowLayout {
@@ -151,12 +163,14 @@ PanelWindow {
           anchors.rightMargin: 12
 
           Text {
+            font.family: Theme.iconFont
             text: "󰀻"
             font.pixelSize: 16
             color: Colors.snapshot_input_icon
           }
 
           TextInput {
+            font.family: Theme.font
             id: sessionIconInput
             Layout.fillWidth: true
             font.pixelSize: 13
@@ -175,6 +189,7 @@ PanelWindow {
             }
 
             Text {
+              font.family: Theme.font
               visible: parent.text === ""
               text: "Icon (default: 󰘚 )"
               color: Colors.text_variant1
@@ -205,12 +220,13 @@ PanelWindow {
           anchors.bottomMargin: 8
 
           Text {
+            font.family: Theme.font
             id: warningText
             Layout.fillWidth: true
             text: currentLayout === "dwindle"
                 ? "Current layout is Dwindle — all windows will be snapshotted with equal size. Switch to Master (Super+Shift+M) for custom sizing."
                 : "Current layout is Master — window sizes will be snapshotted as arranged."
-            font.pixelSize: 10
+            font.pixelSize: 11
             color: currentLayout === "dwindle" ? Colors.snapshot_warning_text : Colors.snapshot_info_text
             wrapMode: Text.WordWrap
           }
@@ -226,11 +242,12 @@ PanelWindow {
         Behavior on color { ColorAnimation { duration: 150 } }
 
         Text {
+          font.family: Theme.font
           anchors.centerIn: parent
           text: "󰉏  Save Session"
           font.pixelSize: 13
           font.weight: Font.Medium
-          color: Colors.text
+          color: Theme.accentText
         }
 
         MouseArea {

@@ -110,6 +110,7 @@ Image {
     spacing: 4
 
     Text {
+      font.family: Theme.font
       text: Qt.formatDate(StateGlobals.clockDateMin, "dddd") + "," 
       color: Colors.lock_text
       font.pixelSize: 14
@@ -117,6 +118,7 @@ Image {
     }
 
     Text {
+      font.family: Theme.font
       text: Qt.formatDate(StateGlobals.clockDateMin, "dd MMMM yyyy")
       color: Colors.lock_text
       font.pixelSize: 14 
@@ -150,8 +152,8 @@ Image {
 
     Text {
       anchors.horizontalCenter: parent.horizontalCenter
-      color: Colors.text_variant2
-      font.family: "Iosevka Nerd Font"
+      color: Theme.accentBright
+      font.family: Theme.font
       font.pixelSize: 110
       topPadding: 0
       bottomPadding: 0
@@ -161,7 +163,7 @@ Image {
     Text {
       anchors.horizontalCenter: parent.horizontalCenter
       color: Colors.lock_text
-      font.family: "Iosevka Nerd Font"
+      font.family: Theme.font
       font.pixelSize: 110
       topPadding: 0
       bottomPadding: 0
@@ -171,6 +173,7 @@ Image {
 
   // Press any key 
   Text {
+    font.family: Theme.font
     id: pressAnyKey
     anchors.horizontalCenter: parent.horizontalCenter
     anchors.bottom: parent.bottom
@@ -215,7 +218,7 @@ Image {
 
     width: 300
     height: loginColumn.implicitHeight + 48
-    color: Qt.rgba(1, 1, 1, 0.06)
+    color: Qt.alpha(Colors.lock_text, 0.08)
     radius: 16
 
     opacity: root.lockState === "login" ? 1 : 0
@@ -255,26 +258,28 @@ Image {
       }
 
       Text {
+        font.family: Theme.font
         anchors.horizontalCenter: parent.horizontalCenter
         text: Quickshell.env("USER")
-        color: "white"
+        color: Colors.lock_text
         font.pixelSize: 16
       }
 
       TextField {
+        font.family: Theme.font
         id: passwordField
         width: 252
         placeholderText: "Password..."
         echoMode: TextInput.Password
-        placeholderTextColor: "#aaaaaa"
+        placeholderTextColor: Qt.alpha(Colors.lock_text, 0.65)
 
-        palette.text: "white"
+        palette.text: Colors.lock_text
         palette.base: "transparent"
-        palette.highlight: Qt.rgba(1, 1, 1, 0.06)
-        palette.highlightedText: "white"
+        palette.highlight: Qt.alpha(Colors.lock_text, 0.08)
+        palette.highlightedText: Colors.lock_text
 
         background: Rectangle {
-          color: Qt.rgba(1, 1, 1, 0.06)
+          color: Qt.alpha(Colors.lock_text, 0.08)
           radius: 8
         }
 
@@ -293,10 +298,11 @@ Image {
       }
 
       Text {
+        font.family: Theme.font
         id: errorText
         anchors.horizontalCenter: parent.horizontalCenter
         text: "Wrong password!"
-        color: Colors.error
+        color: "#ff8a78"
         visible: false
       }
 

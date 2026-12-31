@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Wayland
 import Quickshell.Io
 import "../services"
+import "../components"
 import ".."
 
 PanelWindow {
@@ -19,8 +20,8 @@ PanelWindow {
   }
 
   margins {
-    left: -2
-    bottom: -2
+    left: Theme.sideWidth - 1
+    bottom: Theme.sideWidth - 1
   }
     
   color: "transparent"
@@ -81,7 +82,6 @@ PanelWindow {
         }
     }
   }
-
 
   // ── Visibility / reset ─────────────────────────────────
   onVisibleChanged: {
@@ -211,88 +211,29 @@ PanelWindow {
   // ══════════════════════════════════════════════════════
   //  MAIN BACKGROUND
   // ══════════════════════════════════════════════════════
-  Rectangle {
+  AttachedPanel {
     id: launcherBackground
-    anchors {
-      bottom: parent.bottom
-      left:   parent.left
-      leftMargin:   15
-      bottomMargin: 15
-    }
-    width:  430
+    side: "bottomLeft"
+    open: launcherWindow.isShowing
+    anchors { bottom: parent.bottom; left: parent.left }
+    width: 440
     height: {
       if (currentMode === "select")   return 130
       if (currentMode === "sessions") return Math.max(100, Math.min(400, 50 + (Math.min(sessionsList.length, 4) * 56)))
-      return Math.max(100, Math.min(400, 97 + (Math.min(filteredApps.length, 4) * 50)))
-    }
-    radius: 14
-
-    property real screenHeight: Quickshell.screens[0].height
-    property real topBarHeight: 30
-    property real bottomMargin: 15
-    property real effectiveBottom: screenHeight - bottomMargin
-    property real wEnd:   (effectiveBottom - topBarHeight) / (screenHeight - topBarHeight)
-    property real wStart: wEnd - (height / (screenHeight - topBarHeight))
-
-    function leftbarColorAt(p) {
-      var stops = [
-        {pos: 0.0,  color: Colors.leftbar_gradient1},
-        {pos: 0.2,  color: Colors.leftbar_gradient2},
-        {pos: 0.3,  color: Colors.leftbar_gradient3},
-        {pos: 0.4,  color: Colors.leftbar_gradient4},
-        {pos: 0.46, color: Colors.leftbar_gradient5},
-        {pos: 0.6,  color: Colors.leftbar_gradient6},
-        {pos: 0.7,  color: Colors.leftbar_gradient7},
-        {pos: 0.8,  color: Colors.leftbar_gradient8},
-        {pos: 0.9,  color: Colors.leftbar_gradient9},
-        {pos: 1.0,  color: Colors.leftbar_gradient10},
-      ]
-      if (p <= 0) return stops[0].color
-      if (p >= 1) return stops[stops.length-1].color
-      for (var i = 0; i < stops.length - 1; i++) {
-        if (p >= stops[i].pos && p <= stops[i+1].pos) {
-          var t = (p - stops[i].pos) / (stops[i+1].pos - stops[i].pos)
-          return Qt.rgba(
-            stops[i].color.r + t*(stops[i+1].color.r - stops[i].color.r),
-            stops[i].color.g + t*(stops[i+1].color.g - stops[i].color.g),
-            stops[i].color.b + t*(stops[i+1].color.b - stops[i].color.b),
-            1.0
-          )
-        }
-      }
-    }
-
-    gradient: Gradient {
-      orientation: Gradient.Vertical
-      GradientStop { position: 0.0;  color: launcherBackground.leftbarColorAt(launcherBackground.wStart) }
-      GradientStop { position: (0.2  - launcherBackground.wStart) / (launcherBackground.wEnd - launcherBackground.wStart); color: launcherBackground.leftbarColorAt(0.2)  }
-      GradientStop { position: (0.3  - launcherBackground.wStart) / (launcherBackground.wEnd - launcherBackground.wStart); color: launcherBackground.leftbarColorAt(0.3)  }
-      GradientStop { position: (0.4  - launcherBackground.wStart) / (launcherBackground.wEnd - launcherBackground.wStart); color: launcherBackground.leftbarColorAt(0.4)  }
-      GradientStop { position: (0.46 - launcherBackground.wStart) / (launcherBackground.wEnd - launcherBackground.wStart); color: launcherBackground.leftbarColorAt(0.46) }
-      GradientStop { position: (0.6  - launcherBackground.wStart) / (launcherBackground.wEnd - launcherBackground.wStart); color: launcherBackground.leftbarColorAt(0.6)  }
-      GradientStop { position: (0.7  - launcherBackground.wStart) / (launcherBackground.wEnd - launcherBackground.wStart); color: launcherBackground.leftbarColorAt(0.72) }
-      GradientStop { position: (0.8  - launcherBackground.wStart) / (launcherBackground.wEnd - launcherBackground.wStart); color: launcherBackground.leftbarColorAt(0.8)  }
-      GradientStop { position: (0.9  - launcherBackground.wStart) / (launcherBackground.wEnd - launcherBackground.wStart); color: launcherBackground.leftbarColorAt(0.9)  }
-      GradientStop { position: 1.0;  color: launcherBackground.leftbarColorAt(launcherBackground.wEnd)  }
-    }
-    border.color: Colors.outline_variant
-    border.width: 2
-
-    opacity: launcherWindow.visible ? 1 : 0
-    Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
-
-    transform: Translate {
-      y: isShowing ? 0 : 550
-      Behavior on y { NumberAnimation { duration: 300; easing.type: Easing.OutCubic } }
+      return Math.max(100, Math.min(400, 110 + (Math.min(filteredApps.length, 4) * 50)))
     }
     Behavior on height { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
+    originX: Theme.sideWidth - 1
+    originY: screenH - Theme.sideWidth + 1 - height
+    screenW: launcherWindow.screen ? launcherWindow.screen.width : 1920
+    screenH: launcherWindow.screen ? launcherWindow.screen.height : 1080
 
-    // ════════════════════════════════════════════════════
-    //  CONTENT STACK
-    // ════════════════════════════════════════════════════
     ColumnLayout {
       anchors.fill: parent
-      anchors.margins: 12
+      anchors.leftMargin: Theme.padBar
+      anchors.bottomMargin: Theme.padBar
+      anchors.topMargin: Theme.pad
+      anchors.rightMargin: Theme.pad
       spacing: currentMode === "apps" ? 8 : 0
 
       // ── MODE SELECTOR ──────────────────────────────────
@@ -326,6 +267,7 @@ PanelWindow {
 
           // Header label
           Text {
+            font.family: Theme.font
             Layout.alignment: Qt.AlignHCenter
             text: "What are we doing today?"
             font.pixelSize: 13
@@ -352,9 +294,9 @@ PanelWindow {
                 radius: 12 
                 color: modeSelectIndex === index
                   ? Colors.mode_select_active_bg
-                  : Qt.alpha(Colors.mode_select_inactive_bg, 0.8)
+                  : Colors.mode_select_inactive_bg
                 border.color: modeSelectIndex === index ? Colors.mode_select_active_border : Colors.outline_variant
-                border.width: 2
+                border.width: 1
 
                 Behavior on color  { ColorAnimation { duration: 120 } }
                 Behavior on border.color { ColorAnimation { duration: 120 } }
@@ -366,6 +308,7 @@ PanelWindow {
                   Item { Layout.fillHeight: true }
 
                   Text {
+                    font.family: Theme.font
                     Layout.alignment: Qt.AlignHCenter
                     text: modelData.label
                     font.pixelSize: 13
@@ -401,7 +344,7 @@ PanelWindow {
         Layout.fillHeight: true
         radius: 8
         visible: currentMode === "apps"
-        color: Qt.alpha(Colors.launcher_list_bg, 0.8)
+        color: Colors.launcher_list_bg
 
         ColumnLayout {
           anchors.fill: parent
@@ -422,6 +365,7 @@ PanelWindow {
 
               // Back button
               Text {
+                font.family: Theme.iconFont
                 text: "󰁍"
                 font.pixelSize: 14
                 color: Colors.launcher_back_icon
@@ -432,9 +376,10 @@ PanelWindow {
                 }
               }
 
-              Text { text: "  "; font.pixelSize: 1 }
+              Text { font.family: Theme.font; text: "  "; font.pixelSize: 1 }
 
               Text {
+                font.family: Theme.font
                 text: filteredApps.length + " apps"
                 font.pixelSize: 12
                 color: Colors.launcher_count_text 
@@ -443,6 +388,7 @@ PanelWindow {
               Item { Layout.fillWidth: true }
 
               Text {
+                font.family: Theme.font
                 text: "↑↓ Navigate  •  Enter Launch  •  Esc Back"
                 font.pixelSize: 11
                 color: Colors.launcher_hint_text
@@ -517,6 +463,7 @@ PanelWindow {
                   spacing: 2
 
                   Text {
+                    font.family: Theme.font
                     text: modelData.name || ""
                     font.pixelSize: 12
                     font.weight: Font.Medium
@@ -525,8 +472,9 @@ PanelWindow {
                     Layout.fillWidth: true
                   }
                   Text {
+                    font.family: Theme.font
                     text: modelData.description || modelData.genericName || ""
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                     color: Colors.launcher_app_desc 
                     elide: Text.ElideRight
                     Layout.fillWidth: true
@@ -544,7 +492,7 @@ PanelWindow {
         Layout.fillHeight: true
         radius: 8
         visible: currentMode === "sessions"
-        color: Qt.alpha(Colors.session_list_bg, 0.8)
+        color: Colors.session_list_bg
 
         // Invisible item to capture keyboard in sessions mode
         Item {
@@ -589,6 +537,7 @@ PanelWindow {
               anchors.bottomMargin: -12
 
               Text {
+                font.family: Theme.iconFont
                 text: "󰁍"
                 font.pixelSize: 14
                 color: Colors.session_back_icon
@@ -597,9 +546,10 @@ PanelWindow {
                   onClicked: { currentMode = "select" }
                 }
               }
-              Text { text: "  "; font.pixelSize: 1 }
+              Text { font.family: Theme.font; text: "  "; font.pixelSize: 1 }
 
               Text {
+                font.family: Theme.font
                 text: sessionsList.length + " sessions"
                 font.pixelSize: 12
                 color: Colors.session_count_text
@@ -608,6 +558,7 @@ PanelWindow {
               Item { Layout.fillWidth: true }
 
               Text {
+                font.family: Theme.font
                 text: "↑↓ Navigate  •  Enter Launch  •  Esc Back"
                 font.pixelSize: 11
                 color: Colors.session_hint_text 
@@ -665,6 +616,7 @@ PanelWindow {
                   Behavior on color { ColorAnimation { duration: 100 } }
 
                   Text {
+                    font.family: Theme.iconFont
                     anchors.centerIn: parent
                     text: modelData.icon || "󰘚"
                     font.pixelSize: 20
@@ -679,6 +631,7 @@ PanelWindow {
                   spacing: 4
 
                   Text {
+                    font.family: Theme.font
                     text: modelData.name || ""
                     font.pixelSize: 12
                     font.weight: Font.Medium
@@ -696,12 +649,13 @@ PanelWindow {
                         height: 14
                         width: appChipLabel.implicitWidth + 8
                         radius: 4
-                        color: Qt.alpha(Colors.session_chip_bg, 0.9)
+                        color: Colors.session_chip_bg
                         Text {
+                          font.family: Theme.font
                           id: appChipLabel
                           anchors.centerIn: parent
                           text: modelData.exec ? modelData.exec.split(" ")[0] : ""
-                          font.pixelSize: 9
+                          font.pixelSize: 11
                           color: Colors.session_chip_text
                         }
                       }
@@ -719,9 +673,10 @@ PanelWindow {
                     ? Qt.alpha(Colors.session_workspace_active, 0.3) : "transparent"
 
                   Text {
+                    font.family: Theme.font
                     anchors.centerIn: parent
                     text: "Workspace " + launcherWindow.currentWorkspace
-                    font.pixelSize: 9
+                    font.pixelSize: 11
                     font.weight: Font.Medium
                     color: sessionIndex === index
                     ? Colors.session_workspace_text_active
@@ -751,9 +706,9 @@ PanelWindow {
         Layout.preferredHeight: 36
         radius: 16
         visible: currentMode === "apps"
-        color: Qt.alpha(Colors.search_bg, 0.8)
+        color: Colors.search_bg
         border.color: searchInput.activeFocus ? Colors.search_border : Colors.search_border_inactive
-        border.width: 2
+        border.width: 1
 
         Behavior on border.color { ColorAnimation { duration: 150 } }
 
@@ -763,12 +718,14 @@ PanelWindow {
           spacing: 12
 
           Text {
+            font.family: Theme.iconFont
             text: "󰍉"
             font.pixelSize: 20
             color: Colors.search_icon
           }
 
           TextInput {
+            font.family: Theme.font
             id: searchInput
             Layout.fillWidth: true
             font.pixelSize: 15
@@ -807,6 +764,7 @@ PanelWindow {
             }
 
             Text {
+              font.family: Theme.font
               visible: parent.text === ""
               text: "Type to search applications..."
               color: Colors.search_placeholder
@@ -814,122 +772,6 @@ PanelWindow {
             }
           }
         }
-      }
-    }
-
-    // ── Decorative strips & corners ──
-    Rectangle {
-      Layout.leftMargin: -12
-      z: 1
-      width: 12
-      height: parent.height
-      gradient: Gradient {
-        orientation: Gradient.Vertical
-        GradientStop { position: 0.0;  color: launcherBackground.leftbarColorAt(launcherBackground.wStart) }
-        GradientStop { position: (0.2  - launcherBackground.wStart) / (launcherBackground.wEnd - launcherBackground.wStart); color: launcherBackground.leftbarColorAt(0.2)  }
-        GradientStop { position: (0.3  - launcherBackground.wStart) / (launcherBackground.wEnd - launcherBackground.wStart); color: launcherBackground.leftbarColorAt(0.3)  }
-        GradientStop { position: (0.4  - launcherBackground.wStart) / (launcherBackground.wEnd - launcherBackground.wStart); color: launcherBackground.leftbarColorAt(0.4)  }
-        GradientStop { position: (0.46 - launcherBackground.wStart) / (launcherBackground.wEnd - launcherBackground.wStart); color: launcherBackground.leftbarColorAt(0.46) }
-        GradientStop { position: (0.6  - launcherBackground.wStart) / (launcherBackground.wEnd - launcherBackground.wStart); color: launcherBackground.leftbarColorAt(0.6)  }
-        GradientStop { position: (0.7  - launcherBackground.wStart) / (launcherBackground.wEnd - launcherBackground.wStart); color: launcherBackground.leftbarColorAt(0.72) }
-        GradientStop { position: (0.8  - launcherBackground.wStart) / (launcherBackground.wEnd - launcherBackground.wStart); color: launcherBackground.leftbarColorAt(0.8)  }
-        GradientStop { position: (0.9  - launcherBackground.wStart) / (launcherBackground.wEnd - launcherBackground.wStart); color: launcherBackground.leftbarColorAt(0.9)  }
-        GradientStop { position: 1.0;  color: launcherBackground.leftbarColorAt(launcherBackground.wEnd)  }
-      }
-    }
-
-    Rectangle {
-      anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
-      z: 1
-      width: parent.width
-      height: 12
-      gradient: Gradient {
-        orientation: Gradient.Horizontal
-        GradientStop { position: 0.01; color: Colors.bottombar_gradient1 }
-        GradientStop { position: 0.1;  color: Colors.bottombar_gradient1 }
-        GradientStop { position: 0.60; color: Colors.bottombar_gradient2 }
-        GradientStop { position: 1.0;  color: Colors.bottombar_gradient3 }
-      }
-    }
-
-    Connections {
-      target: launcherBackground
-      function onWStartChanged() { lefttopLauncher.requestPaint() }
-    }
-
-    Canvas {
-      id: lefttopLauncher
-      width: 14; height: 14
-      anchors { bottom: parent.top; left: parent.left }
-      anchors.bottomMargin: -2
-      transform: Scale { origin.x: 7; origin.y: 7; yScale: -1 }
-      z: 1
-      onPaint: {
-        var ctx = getContext("2d"); ctx.reset()
-        ctx.fillStyle = launcherBackground.leftbarColorAt(launcherBackground.wStart).toString()
-        ctx.lineWidth = 2
-        ctx.beginPath()
-        ctx.moveTo(14, 0); ctx.lineTo(14, 2)
-        ctx.arc(14, 14, 12, Math.PI / 2, Math.PI, true)
-        ctx.lineTo(2, 14); ctx.lineTo(0, 14); ctx.lineTo(0, 0)
-        ctx.closePath(); ctx.fill()
-      }
-    }
-
-    Canvas {
-      id: lefttopLauncher1
-      width: 14; height: 14
-      anchors { bottom: parent.top; left: parent.left }
-      anchors.bottomMargin: -2
-      transform: Scale { origin.x: 7; origin.y: 7; yScale: -1 }
-      z: 1
-      onPaint: {
-        var ctx = getContext("2d"); ctx.reset()
-        ctx.fillStyle = Colors.outline_variant
-        ctx.beginPath()
-        ctx.moveTo(14, 0); ctx.lineTo(14, 2)
-        ctx.arc(14, 14, 12, Math.PI / 2, Math.PI, true)
-        ctx.lineTo(2, 14); ctx.lineTo(0, 14)
-        ctx.arc(14, 14, 14, Math.PI, Math.PI / 2, false)
-        ctx.closePath(); ctx.fill()
-      }
-    }
-
-    Canvas {
-      id: rightbottomLauncher
-      width: 14; height: 14
-      anchors { bottom: parent.bottom; right: parent.right }
-      anchors.rightMargin: -12
-      transform: Scale { origin.x: 7; origin.y: 7; yScale: -1 }
-      z: 1
-      onPaint: {
-        var ctx = getContext("2d"); ctx.reset()
-        ctx.fillStyle = Colors.bottombar_gradient3
-        ctx.lineWidth = 2
-        ctx.beginPath()
-        ctx.moveTo(14, 0); ctx.lineTo(14, 2)
-        ctx.arc(14, 14, 12, Math.PI / 2, Math.PI, true)
-        ctx.lineTo(2, 14); ctx.lineTo(0, 14); ctx.lineTo(0, 0)
-        ctx.closePath(); ctx.fill()
-      }
-    }
-
-    Canvas {
-      id: rightbottomLauncher1
-      width: 14; height: 14
-      anchors { bottom: parent.bottom; right: parent.right }
-      anchors.rightMargin: -12
-      transform: Scale { origin.x: 7; origin.y: 7; yScale: -1 }
-      z: 1
-      onPaint: {
-        var ctx = getContext("2d"); ctx.reset()
-        ctx.fillStyle = Colors.outline_variant
-        ctx.beginPath()
-        ctx.moveTo(14, 0); ctx.lineTo(14, 2)
-        ctx.arc(14, 14, 12, Math.PI / 2, Math.PI, true)
-        ctx.lineTo(2, 14); ctx.lineTo(0, 14)
-        ctx.arc(14, 14, 14, Math.PI, Math.PI / 2, false)
-        ctx.closePath(); ctx.fill()
       }
     }
   }

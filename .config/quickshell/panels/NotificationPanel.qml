@@ -1,55 +1,49 @@
 import QtQuick
-import QtQuick.Layouts
 import Quickshell
 import Quickshell.Wayland
 import "../services"
+import "../components"
 import ".."
 
 PanelWindow {
   id: root
 
-  implicitWidth: 300
-  implicitHeight: 360
-
   property bool isShowing: false
   property var notifServer
-  property string activeTab: "Recent"
+  property bool dndActive: false
+  property var openGroups: ({})
+  property double now: Date.now()
 
-  property var groupedList: {
-    if (!notifServer || !notifServer.history) return []
-    var now = Date.now()
-    var oneHour = 60 * 60 * 1000
-    var groups = {}
-    var order = []
+  signal requestClose()
+  signal dndToggled()
 
-    for (var i = 0; i < notifServer.history.length; i++) {
-      var item = notifServer.history[i]
-      var app = item.appName || "Unknown"
-      if (!groups[app]) {
-        groups[app] = { appName: app, items: [], latestTimestamp: 0 }
-        order.push(app)
-      }
-      groups[app].items.push({ originalIndex: i, data: item })
-      if ((item.timestamp || 0) > groups[app].latestTimestamp)
-        groups[app].latestTimestamp = item.timestamp || 0
+  anchors { top: true; bottom: true; left: true; right: true }
+  margins { top: Theme.barHeight - 1 }
+
+  color: "transparent"
+  exclusionMode: ExclusionMode.Ignore
+  WlrLayershell.layer: WlrLayer.Overlay
+  WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+
+  readonly property var history: notifServer ? notifServer.history : []
+
+  // [{ name: "Today", groups: [{ key, items: [...] }] }], yang terbaru di atas
+  readonly property var sections: {
+    var out = []
+    for (var i = 0; i < history.length; i++) {
+      var item = history[i]
+      var day = notifServer.dayName(item.timestamp, now)
+      var section = out.find(s => s.name === day)
+      if (!section) { section = { name: day, groups: [] }; out.push(section) }
+      // Pesan dari notify-send tidak punya nama aplikasi, jadi dipisah per judul
+      var app = item.appName && item.appName !== "notify-send" ? item.appName : item.summary
+      var key = day + "/" + app
+      var group = section.groups.find(g => g.key === key)
+      if (!group) { group = { key: key, items: [] }; section.groups.push(group) }
+      group.items.push(notifServer.describe(item, now))
     }
-
-    var result = []
-    for (var j = 0; j < order.length; j++) {
-      var g = groups[order[j]]
-      var isRecent = (now - g.latestTimestamp) < oneHour
-      result.push({
-        type: "group",
-        appName: g.appName,
-        items: g.items,
-        section: isRecent ? "Recent" : "Earlier",
-        count: g.items.length
-      })
-    }
-    return result
+    return out
   }
-
-  property var filteredList: root.groupedList.filter(g => g.section === root.activeTab)
 
   Timer {
     id: showTimer
@@ -57,477 +51,259 @@ PanelWindow {
     onTriggered: root.isShowing = true
   }
 
+  Timer {
+    interval: 30000
+    running: root.visible
+    repeat: true
+    onTriggered: root.now = Date.now()
+  }
+
+  onHistoryChanged: now = Date.now()
   onVisibleChanged: {
+    isShowing = false
     if (visible) {
-      isShowing = false
+      now = Date.now()
+      openGroups = {}
+      list.contentY = 0
       showTimer.start()
-    } else {
-      isShowing = false
     }
   }
 
-  anchors {
-    top: true
-    right: true
-  }
-
-  margins {
-    top: 28
-    right: 13
-  }
-
-  color: "transparent"
-  exclusionMode: ExclusionMode.Ignore
-  WlrLayershell.layer: WlrLayer.Overlay
-  WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
-
-  signal requestClose()
-
-  Rectangle {
-    id: mainRect
+  // Klik di area mana pun di luar panel -> minta tutup
+  MouseArea {
     anchors.fill: parent
-    color: "transparent"
+    onClicked: root.requestClose()
+  }
 
-    Rectangle {
-      id: topPatch
-      height: 12
-      antialiasing: true
-      layer.enabled: true
-      gradient: Gradient {
-        orientation: Gradient.Horizontal
-        GradientStop { position: 0.1; color: Colors.topbar_gradient5 }
-        GradientStop { position: 0.99; color: Colors.topbar_gradient6 }
-      }
-      anchors.top: parent.top
-      anchors.left: parent.left
-      anchors.right: parent.right
-      anchors.leftMargin: 12
-      z: 5
+  AttachedPanel {
+    id: mainRect
+    side: "topRight"
+    open: root.isShowing
+    anchors.top: parent.top
+    anchors.right: parent.right
+    anchors.rightMargin: Theme.sideWidth - 1
+    originX: x
+    originY: Theme.barHeight - 1
+    screenW: root.width
+    screenH: root.height + Theme.barHeight - 1
+    width: 340
+    height: root.sections.length === 0 ? 220
+      : Math.min(content.implicitHeight + list.y + Theme.pad, 480, root.height - 90)
+
+    Behavior on height {
+      enabled: root.isShowing
+      NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
     }
 
-    opacity: root.isShowing ? 1 : 0
-    Behavior on opacity {
-      NumberAnimation { duration: 250; easing.type: Easing.OutCubic }
-    }
+    Item {
+      id: header
+      x: Theme.pad
+      y: Theme.padTop
+      width: parent.width - Theme.pad - Theme.padBar
+      height: 28
 
-    transform: Translate {
-      y: root.isShowing ? 0 : -(root.implicitHeight + 50)
-      Behavior on y {
-        NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
+      Text {
+        anchors.verticalCenter: parent.verticalCenter
+        text: "Notifications"
+        color: Theme.text
+        font.family: Theme.font
+        font.pixelSize: 15
+        font.weight: Font.DemiBold
       }
-    }
 
-    Rectangle {
-      anchors.fill: parent
-      anchors.leftMargin: 12
-      anchors.bottomMargin: 12
-      gradient: Gradient {
-        orientation: Gradient.Horizontal
-        GradientStop { position: 0.1; color: Colors.topbar_gradient5 }
-        GradientStop { position: 0.99; color: Colors.topbar_gradient6 }
-      }
-      radius: 12
-      border.color: Colors.outline_variant
-      border.width: 2
+      Row {
+        anchors.right: parent.right
+        spacing: 6
 
-      ColumnLayout {
-        anchors.fill: parent
-        anchors.margins: 12
-        spacing: 8
+        Rectangle {
+          width: 28
+          height: 28
+          radius: 14
+          color: root.dndActive ? Theme.accent : dndArea.containsMouse ? Theme.cardHover : Theme.card
 
-        // Header
-        RowLayout {
-          Layout.fillWidth: true
-
-          Text {
-            text: "Notifications"
-            color: Colors.header_title
-            font.pixelSize: 14
-            font.bold: true
-            Layout.fillWidth: true
+          SvgIcon {
+            anchors.centerIn: parent
+            size: 14
+            source: Icons.url(root.dndActive ? "bell-off" : "bell")
+            color: root.dndActive ? Theme.accentText : Theme.textMuted
           }
 
-          Rectangle {
-            width: 20; height: 20
-            color: clearArea.containsMouse ? Colors.action_btn_hovered : "transparent"
-            radius: 4
-            Text {
-              anchors.centerIn: parent
-              text: "󰃢"
-              color: Colors.action_btn_icon
-              font.pixelSize: 14
-            }
-            MouseArea {
-              id: clearArea
-              anchors.fill: parent
-              hoverEnabled: true
-              onClicked: notifServer.clearHistory()
-            }
-          }
-
-          Rectangle {
-            width: 20; height: 20
-            color: closeArea.containsMouse ? Colors.close_btn_hovered : "transparent"
-            radius: 4
-            Text {
-              anchors.centerIn: parent
-              text: "✕"
-              color: Colors.close_btn_icon
-              font.pixelSize: 12
-            }
-            MouseArea {
-              id: closeArea
-              anchors.fill: parent
-              hoverEnabled: true
-              onClicked: root.requestClose()
-            }
+          MouseArea {
+            id: dndArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.dndToggled()
           }
         }
 
         Rectangle {
-          Layout.fillWidth: true
-          height: 2 
-          color: Colors.divider
-        }
-
-        // Tab buttons
-        RowLayout {
-          Layout.fillWidth: true
-          spacing: 4
-
-          Repeater {
-            model: ["Recent", "Earlier"]
-            delegate: Rectangle {
-              required property string modelData
-              Layout.fillWidth: true
-              height: 28
-              radius: 6
-              color: root.activeTab === modelData
-                ? Colors.tab_active_bg : Colors.tab_inactive_bg
-
-              Behavior on color { ColorAnimation { duration: 150 } }
-
-              Text {
-                anchors.centerIn: parent
-                text: modelData
-                font.pixelSize: 11
-                font.bold: root.activeTab === modelData
-                color: root.activeTab === modelData
-                  ? Colors.tab_active_text : Colors.tab_inactive_text
-              }
-
-              MouseArea {
-                anchors.fill: parent
-                onClicked: root.activeTab = modelData
-              }
-            }
-          }
-        }
-
-        // List
-        ListView {
-          id: groupList
-          Layout.fillWidth: true
-          Layout.fillHeight: true
-          clip: true
-          spacing: 4
-          model: root.filteredList
+          visible: root.sections.length > 0
+          width: clearText.implicitWidth + 24
+          height: 28
+          radius: 14
+          color: clearArea.containsMouse ? Theme.cardHover : Theme.card
 
           Text {
+            id: clearText
             anchors.centerIn: parent
-            text: "No Notifications"
-            color: Colors.text
+            text: "Clear all"
+            color: Theme.text
+            font.family: Theme.font
             font.pixelSize: 12
-            visible: groupList.count === 0
           }
 
-          delegate: Item {
-            id: groupDelegate
-            required property int index
+          MouseArea {
+            id: clearArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.notifServer.clearAllWithHistory()
+          }
+        }
+      }
+    }
+
+    // Saat kosong
+    Column {
+      visible: root.sections.length === 0
+      anchors.horizontalCenter: header.horizontalCenter
+      y: 66
+      spacing: 4
+
+      Rectangle {
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: 52
+        height: 52
+        radius: 26
+        color: Theme.card
+
+        SvgIcon {
+          anchors.centerIn: parent
+          size: 22
+          source: Icons.url("bell")
+          color: Theme.accent
+        }
+      }
+
+      Item { width: 1; height: 4 }
+
+      Text {
+        anchors.horizontalCenter: parent.horizontalCenter
+        text: "All caught up"
+        color: Theme.text
+        font.family: Theme.font
+        font.pixelSize: 13
+        font.weight: Font.DemiBold
+      }
+
+      Text {
+        anchors.horizontalCenter: parent.horizontalCenter
+        text: "New notifications will show up here"
+        color: Theme.textMuted
+        font.family: Theme.font
+        font.pixelSize: 12
+      }
+    }
+
+    Flickable {
+      id: list
+      visible: root.sections.length > 0
+      x: Theme.pad
+      y: header.y + header.height + 8
+      width: header.width
+      height: parent.height - y - Theme.pad
+      contentHeight: content.implicitHeight
+      boundsBehavior: Flickable.StopAtBounds
+      clip: true
+
+      Column {
+        id: content
+        width: list.width
+        spacing: 8
+
+        Repeater {
+          model: root.sections
+
+          Column {
+            id: section
             required property var modelData
+            width: content.width
+            spacing: 8
 
-            width: groupList.width
-            height: groupColumn.implicitHeight
+            Text {
+              topPadding: 4
+              text: section.modelData.name
+              color: Theme.textMuted
+              font.family: Theme.font
+              font.pixelSize: 11
+              font.weight: Font.Medium
+            }
 
-            Column {
-              id: groupColumn
-              width: parent.width
-              spacing: 3
+            Repeater {
+              model: section.modelData.groups
 
-              // App header 
               Rectangle {
-                width: parent.width
-                height: 24
-                color: "transparent"
-                visible: groupDelegate.modelData.count > 1
+                id: group
+                required property var modelData
+                readonly property var items: modelData.items
+                readonly property bool expanded: root.openGroups[modelData.key] === true
 
-                RowLayout {
-                  anchors.fill: parent
-                  anchors.leftMargin: 8
-                  anchors.rightMargin: 8
+                width: section.width
+                height: body.implicitHeight + 24
+                radius: Theme.radiusCard
+                color: Theme.card
 
-                  Rectangle {
-                    width: 6; height: 6
-                    radius: 3
-                    color: Colors.notif_group_dot
-                    Layout.alignment: Qt.AlignVCenter
-                  }
+                Column {
+                  id: body
+                  x: 12
+                  y: 12
+                  width: parent.width - 24
+                  spacing: 10
 
-                  Text {
-                    text: groupDelegate.modelData.appName
-                    color: Colors.notif_group_title
-                    font.pixelSize: 10
-                    font.bold: true
-                    Layout.fillWidth: true
-                  }
+                  Repeater {
+                    model: group.expanded ? group.items : group.items.slice(0, 1)
 
-                  Text {
-                    text: groupDelegate.modelData.count + " notifications"
-                    color: Colors.notif_group_count
-                    font.pixelSize: 9
-                  }
-                }
-              }
+                    Column {
+                      id: line
+                      required property var modelData
+                      required property int index
+                      width: body.width
+                      spacing: 10
 
-              // Notif items in group
-              Repeater {
-                model: groupDelegate.modelData.items
-
-                delegate: Rectangle {
-                  id: notifItem
-                  required property var modelData
-
-                  width: groupColumn.width
-                  height: itemContent.implicitHeight + 16
-                  color: notifArea.containsMouse ? Colors.notif_panel_item_hovered : Colors.notif_panel_item_bg
-
-                  radius: 6
-
-                  Behavior on color {
-                    ColorAnimation { duration: 100 }
-                  }
-
-                  // Dismiss button 
-                  Rectangle {
-                    width: 16; height: 16
-                    anchors.top: parent.top
-                    anchors.right: parent.right
-                    anchors.topMargin: 5
-                    anchors.rightMargin: 5
-                    color: dismissArea.containsMouse ? Colors.notif_dismiss_hovered : "transparent"
-                    radius: 3
-                    z: 2
-
-                    Text {
-                      anchors.centerIn: parent
-                      text: "✕"
-                      color: Colors.notif_dismiss_icon
-                      font.pixelSize: 9
-                    }
-
-                    MouseArea {
-                      id: dismissArea
-                      anchors.fill: parent
-                      hoverEnabled: true
-                      onClicked: notifServer.removeFromHistory(notifItem.modelData.originalIndex)
-                    }
-                  }
-
-                  RowLayout {
-                    id: itemContent
-                    anchors.left: parent.left
-                    anchors.right: parent.right
-                    anchors.top: parent.top
-                    anchors.leftMargin: 10
-                    anchors.rightMargin: 26
-                    anchors.topMargin: 8
-                    spacing: 8
-
-                    // App icon 
-                    Rectangle {
-                      visible: groupDelegate.modelData.count === 1
-                      width: 42; height: 42
-                      radius: 8
-                      color: Colors.notif_icon_bg
-                      Layout.alignment: Qt.AlignVCenter
-
-                      Text {
-                        anchors.centerIn: parent
-                        text: "󰂚"
-                        color: Colors.notif_icon
-                        font.pixelSize: 16
-                      }
-                    }
-
-                    ColumnLayout {
-                      Layout.fillWidth: true
-                      spacing: 1
-
-                      // App name + time 
-                      RowLayout {
-                        Layout.fillWidth: true
-                        visible: groupDelegate.modelData.count === 1
-
-                        Text {
-                          text: notifItem.modelData.data.appName
-                          color: Colors.notif_app_name
-                          font.pixelSize: 10
-                          font.bold: true
-                          Layout.fillWidth: true
-                          elide: Text.ElideRight
-                        }
-
-                        Text {
-                          text: notifItem.modelData.data.time
-                          color: Colors.notif_time
-                          font.pixelSize: 9
-                        }
+                      Rectangle {
+                        visible: line.index > 0
+                        width: parent.width
+                        height: 1
+                        color: Theme.line
                       }
 
-                      // Time 
-                      Text {
-                        visible: groupDelegate.modelData.count > 1
-                        text: notifItem.modelData.data.time
-                        color: Colors.notif_time_grouped
-                        font.pixelSize: 9
-                      }
-
-                      Text {
-                        text: notifItem.modelData.data.summary
-                        color: Colors.notif_summary
-                        font.pixelSize: 11
-                        font.bold: true
-                        elide: Text.ElideRight
-                        Layout.fillWidth: true
-                      }
-
-                      Text {
-                        text: notifItem.modelData.data.body
-                        color: Colors.notif_body
-                        font.pixelSize: 10
-                        elide: Text.ElideRight
-                        Layout.fillWidth: true
-                        visible: text !== ""
+                      NotificationRow {
+                        width: parent.width
+                        height: implicitHeight
+                        entry: line.modelData
+                        showIcon: line.index === 0
+                        onDismissClicked: root.notifServer.removeEntry(line.modelData.uid)
                       }
                     }
                   }
 
-                  MouseArea {
-                    id: notifArea
-                    anchors.fill: parent
-                    hoverEnabled: true
-                    propagateComposedEvents: true
-                    onClicked: (mouse) => { mouse.accepted = false }
+                  MoreRow {
+                    visible: group.items.length > 1
+                    width: parent.width
+                    label: group.expanded ? "Show less" : (group.items.length - 1) + " more"
+                    expanded: group.expanded
+                    onClicked: {
+                      var next = Object.assign({}, root.openGroups)
+                      next[group.modelData.key] = !group.expanded
+                      root.openGroups = next
+                    }
                   }
                 }
               }
             }
           }
         }
-      }
-
-      Rectangle {
-        id: rightPatch
-        width: 12
-        height: parent.height
-        color: Colors.rightbar_gradient1 
-        anchors.right: parent.right
-        anchors.rightMargin: -2
-        z: 5
-      }
-
-      Canvas {
-        id: rightWing
-        width: 14; height: 14
-        anchors.bottom: parent.bottom
-        anchors.right: parent.right
-        anchors.bottomMargin: -12
-        anchors.rightMargin: 0
-        z: 10
-        onPaint: {
-          var ctx = getContext("2d")
-          ctx.reset()
-          ctx.fillStyle = Colors.rightbar_gradient1
-          ctx.beginPath()
-          ctx.moveTo(0, 0)
-          ctx.lineTo(0, 2)
-          ctx.arc(0, 14, 12, Math.PI / 2, 0, false)
-          ctx.lineTo(12, 14)
-          ctx.lineTo(14, 14)
-          ctx.lineTo(14, 0)
-          ctx.closePath()
-          ctx.fill()
-        }
-      }
-
-      Canvas {
-        id: rightWing1
-        width: 14; height: 14
-        anchors.bottom: parent.bottom
-        anchors.right: parent.right
-        anchors.bottomMargin: -12
-        anchors.rightMargin: 0
-        z: 10
-        onPaint: {
-          var ctx = getContext("2d")
-          ctx.reset()
-          ctx.fillStyle = Colors.outline_variant
-          ctx.beginPath()
-          ctx.moveTo(0, 0)
-          ctx.lineTo(0, 2)
-          ctx.arc(0, 14, 12, Math.PI / 2, 0, false)
-          ctx.lineTo(12, 14)
-          ctx.lineTo(14, 14)
-          ctx.arc(0, 14, 14, 0, Math.PI / 2, true)
-          ctx.closePath()
-          ctx.fill()
-        }
-      }
-    }
-
-    Canvas {
-      id: leftWing
-      width: 14; height: 14
-      anchors.top: parent.top
-      anchors.left: parent.left
-      anchors.leftMargin: 0
-      z: 10
-      onPaint: {
-        var ctx = getContext("2d")
-        ctx.reset()
-        ctx.fillStyle = Colors.topbar_gradient5
-        ctx.beginPath()
-        ctx.moveTo(0, 0)
-        ctx.lineTo(0, 2)
-        ctx.arc(0, 14, 12, Math.PI / 2, 0, false)
-        ctx.lineTo(12, 14)
-        ctx.lineTo(14, 14)
-        ctx.lineTo(14, 0)
-        ctx.closePath()
-        ctx.fill()
-      }
-    }
-
-    Canvas {
-      id: leftWing1
-      width: 14; height: 14
-      anchors.top: parent.top
-      anchors.left: parent.left
-      anchors.leftMargin: 0
-      z: 10
-      onPaint: {
-        var ctx = getContext("2d")
-        ctx.reset()
-        ctx.fillStyle = Colors.outline_variant
-        ctx.beginPath()
-        ctx.moveTo(0, 0)
-        ctx.lineTo(0, 2)
-        ctx.arc(0, 14, 12, Math.PI / 2, 0, false)
-        ctx.lineTo(12, 14)
-        ctx.lineTo(14, 14)
-        ctx.arc(0, 14, 14, 0, Math.PI / 2, true)
-        ctx.closePath()
-        ctx.fill()
       }
     }
   }

@@ -34,7 +34,7 @@ Item {
         color: parent.containsMouse ? Colors.remove_menu_hovered : "transparent"
         radius: 6
       }
-      Text { anchors.centerIn: parent; text: "X"; color: Colors.remove_menu_icon ; font.pixelSize: 12 }
+      Text { font.family: Theme.font; anchors.centerIn: parent; text: "X"; color: Colors.remove_menu_icon ; font.pixelSize: 12 }
       onClicked: {
         removeProcess.command = ["python3", Quickshell.shellDir + "/scripts/app_manager.py", "remove", removeMenu.targetApp]
         removeProcess.running = true

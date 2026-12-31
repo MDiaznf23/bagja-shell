@@ -6,6 +6,7 @@ import Quickshell.Io
 import Quickshell.Wayland
 
 import "../services"
+import "../components"
 import ".."
 
 PanelWindow {
@@ -16,8 +17,8 @@ PanelWindow {
   property bool modelReady: false
     
   visible: true
-  implicitWidth: 160
-  implicitHeight: 524
+  implicitWidth: 176
+  implicitHeight: 524 + 2 * Theme.ear
   color: "transparent"
   
   anchors {
@@ -26,8 +27,8 @@ PanelWindow {
   }
   
   margins {
-    right: -2
-    top: (screen.height - height) / 2 - 30
+    right: -1
+    top: (screen.height - implicitHeight) / 2 - Theme.barHeight
   }
   
   WlrLayershell.layer: WlrLayer.Overlay
@@ -240,46 +241,24 @@ PanelWindow {
     }
   }
 
-  Item {
-    anchors.fill: parent
-    anchors.bottomMargin: 12
-    anchors.topMargin: 12
-    
-    opacity: wallpaperPicker.visible ? 1 : 0
-    
-    Behavior on opacity {
-      NumberAnimation { duration: 150; easing.type: Easing.OutCubic }
-    }
-    
-    Item {
-      id: slideContent
-      anchors.fill: parent
-      
-      transform: Translate {
-        x: isShowing ? 0 : 200
-        Behavior on x {
-          NumberAnimation { duration: 200; easing.type: Easing.OutCubic }
-        }
-      }
-
-      Rectangle {
-        id: mainRect
-        anchors.fill: parent
-        
-        gradient: Gradient {
-          orientation: Gradient.Vertical 
-          GradientStop { position: 0.08; color: Colors.rightbar_gradient1 }
-          GradientStop { position: 0.52; color: Colors.rightbar_gradient2 }
-          GradientStop { position: 0.67; color: Colors.rightbar_gradient3  }
-          GradientStop { position: 0.99; color: Colors.rightbar_gradient4  }
-        }
-        radius: 12
-        border.color: Colors.outline_variant
-        border.width: 2 
+  AttachedPanel {
+    id: mainRect
+    side: "right"
+    open: wallpaperPicker.isShowing
+    y: Theme.ear
+    width: parent.width
+    height: parent.height - 2 * Theme.ear
+    originX: wallpaperPicker.screen.width - Theme.sideWidth + 1 - width
+    originY: (wallpaperPicker.screen.height - wallpaperPicker.implicitHeight) / 2 + Theme.ear
+    screenW: wallpaperPicker.screen.width
+    screenH: wallpaperPicker.screen.height
 
         Column {
           anchors.fill: parent
-          anchors.margins: 10
+          anchors.topMargin: 14
+          anchors.bottomMargin: 14
+          anchors.leftMargin: 14
+          anchors.rightMargin: 1
           clip: true
 
           ListView {
@@ -446,6 +425,7 @@ PanelWindow {
                   }
 
                   Text {
+                    font.family: Theme.font
                     anchors.centerIn: parent
                     text: "🖼"
                     font.pixelSize: 18
@@ -495,7 +475,7 @@ PanelWindow {
           anchors.margins: 2
           radius: 10
           z: 5
-          color: Colors.rightbar_gradient2
+          color: "transparent"
 
           opacity: wallpaperPicker.modelReady ? 0 : 1
           visible: opacity > 0
@@ -545,165 +525,22 @@ PanelWindow {
             }
 
             Text {
+              font.family: Theme.font
               anchors.horizontalCenter: parent.horizontalCenter
               text: "Loading wallpaper…"
-              color: Qt.rgba(1, 1, 1, 0.7)
+              color: Theme.textMuted
               font.pixelSize: 12
             }
 
             Text {
+              font.family: Theme.font
               anchors.horizontalCenter: parent.horizontalCenter
               text: wallpaperModel.count + " wallpapers"
-              color: Qt.rgba(1, 1, 1, 0.4)
-              font.pixelSize: 10
+              color: Theme.textFaint
+              font.pixelSize: 11
             }
           }
         }
 
-        Connections {
-          target: Colors
-          function onDChanged() {
-            bottomwingWallpaper.requestPaint()
-            bottomwingWallpaper1.requestPaint()
-            topwingWallpaper.requestPaint()
-            topwingWallpaper1.requestPaint()
-          }
-        }
-
-        Rectangle {
-          id: leftWallpaper
-          height: 500
-          width: 10
-          gradient: Gradient {
-            orientation: Gradient.Vertical 
-            GradientStop { position: 0.08; color: Colors.rightbar_gradient1 }
-            GradientStop { position: 0.52; color: Colors.rightbar_gradient2 }
-            GradientStop { position: 0.67; color: Colors.rightbar_gradient3 }
-            GradientStop { position: 0.99; color: Colors.rightbar_gradient4 }
-          }
-          anchors.top: parent.top
-          anchors.right: parent.right
-          z: 10
-        }
-
-        Canvas {
-          id: bottomwingWallpaper
-          width: 14
-          height: 14
-          anchors.bottom: parent.bottom
-          anchors.right: parent.right
-          anchors.rightMargin: -2
-          anchors.bottomMargin: -12
-          z: 10
-          onPaint: {
-            var ctx = getContext("2d")
-            ctx.reset()
-            ctx.fillStyle = Colors.rightbar_gradient3 
-            ctx.lineWidth = 2
-            ctx.beginPath()
-            ctx.moveTo(0, 0)
-            ctx.lineTo(0, 2)
-            ctx.arc(0, 12, 10, Math.PI/2, 0, false)
-            ctx.lineTo(10, 12)
-            ctx.lineTo(12, 12)
-            ctx.lineTo(12, 0)
-            ctx.lineTo(0, 0)
-            ctx.closePath()
-            ctx.fill()
-          }
-        }
-
-        Canvas {
-          id: bottomwingWallpaper1
-          width: 14
-          height: 14
-          anchors.bottom: parent.bottom
-          anchors.right: parent.right
-          anchors.rightMargin: -2
-          anchors.bottomMargin: -12
-          z: 10
-          onPaint: {
-            var ctx = getContext("2d")
-            ctx.reset()
-            ctx.fillStyle = Colors.outline_variant
-            ctx.lineWidth = 2
-            ctx.beginPath()
-            ctx.moveTo(0, 0)
-            ctx.lineTo(0, 2)
-            ctx.arc(0, 12, 10, Math.PI/2, 0, false)
-            ctx.lineTo(10, 12)
-            ctx.lineTo(12, 12)
-            ctx.arc(0, 12, 12, 0, Math.PI/2, true)
-            ctx.lineTo(0, 0)
-            ctx.closePath()
-            ctx.fill()
-          }
-        }
-
-        Canvas {
-          id: topwingWallpaper
-          width: 14
-          height: 14
-          anchors.top: parent.top
-          anchors.right: parent.right
-          anchors.rightMargin: -2
-          anchors.topMargin: -12
-          z: 10
-          transform: Scale {
-            origin.x: 7
-            origin.y: 7
-            yScale: -1
-          }
-          onPaint: {
-            var ctx = getContext("2d")
-            ctx.reset()
-            ctx.fillStyle = Colors.rightbar_gradient2 
-            ctx.lineWidth = 2
-            ctx.beginPath()
-            ctx.moveTo(0, 0)
-            ctx.lineTo(0, 2)
-            ctx.arc(0, 12, 10, Math.PI/2, 0, false)
-            ctx.lineTo(10, 12)
-            ctx.lineTo(12, 12)
-            ctx.lineTo(12, 0)
-            ctx.lineTo(0, 0)
-            ctx.closePath()
-            ctx.fill()
-          }
-        }
-
-        Canvas {
-          id: topwingWallpaper1
-          width: 14
-          height: 14
-          anchors.top: parent.top
-          anchors.right: parent.right
-          anchors.rightMargin: -2
-          anchors.topMargin: -12
-          z: 10
-          transform: Scale {
-            origin.x: 7
-            origin.y: 7
-            yScale: -1
-          }
-          onPaint: {
-            var ctx = getContext("2d")
-            ctx.reset()
-            ctx.fillStyle = Colors.outline_variant
-            ctx.lineWidth = 2
-            ctx.beginPath()
-            ctx.moveTo(0, 0)
-            ctx.lineTo(0, 2)
-            ctx.arc(0, 12, 10, Math.PI/2, 0, false)
-            ctx.lineTo(10, 12)
-            ctx.lineTo(12, 12)
-            ctx.arc(0, 12, 12, 0, Math.PI/2, true)
-            ctx.lineTo(0, 0)
-            ctx.closePath()
-            ctx.fill()
-          }
-        }
-      }
-    }
   }
 }

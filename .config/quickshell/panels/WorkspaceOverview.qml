@@ -4,6 +4,7 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Wayland
 import "../services"
+import "../components"
 import ".."
 
 PanelWindow {
@@ -44,7 +45,6 @@ PanelWindow {
       }
     }
   }
-
 
   onVisibleChanged: {
     if (visible) {
@@ -93,14 +93,20 @@ PanelWindow {
     width: parent.width - 42
     height: contentColumn.implicitHeight + 40
 
-    gradient: Gradient {
-      orientation: Gradient.Horizontal
-      GradientStop { position: 0.0; color: Colors.background }
-      GradientStop { position: 0.9; color: Colors.background_variant1 }
+    color: "transparent"
+
+    BezelFill {
+      anchors.fill: parent
+      radius: Theme.radiusPanel
+      outlined: true
+      originX: panel.x
+      originY: panel.y
+      screenW: workspaceOverview.width
+      screenH: workspaceOverview.height
     }
     radius: 16
     border.color: Colors.outline_variant
-    border.width: 2
+    border.width: 0
 
     opacity: isShowing ? 1 : 0
     Behavior on opacity { NumberAnimation { duration: 200; easing.type: Easing.OutCubic } }
@@ -128,7 +134,7 @@ PanelWindow {
           color: Colors.text
           font.pixelSize: 16
           font.bold: true
-          font.family: "JetBrainsMono Nerd Font"
+          font.family: Theme.font
         }
         Item { Layout.fillWidth: true }
         Text {
@@ -136,8 +142,8 @@ PanelWindow {
             ? "Drop to workspace to move"
             : "← → ↑ ↓ navigate  •  Enter switch  •  Drag to move  •  ✕ close  •  Esc exit"
           color: Colors.text_variant1
-          font.pixelSize: 10
-          font.family: "JetBrainsMono Nerd Font"
+          font.pixelSize: 11
+          font.family: Theme.font
         }
       }
 
@@ -172,7 +178,7 @@ PanelWindow {
             color: isDropTarget
               ? Qt.alpha(Colors.ws_card_drop_bg, 0.25)
               : isActive
-                ? Qt.alpha(Colors.ws_card_active_bg, Colors.isDark ? 1.0 : 0.7)
+                ? Colors.ws_card_active_bg
                 : Colors.ws_card_inactive_bg
 
             radius: 10
@@ -236,9 +242,9 @@ PanelWindow {
                     anchors.centerIn: parent
                     text: wsData.id
                     color: wsCard.isActive ? Colors.ws_badge_active_text : Colors.ws_badge_inactive_text
-                    font.pixelSize: 10
+                    font.pixelSize: 11
                     font.bold: true
-                    font.family: "JetBrainsMono Nerd Font"
+                    font.family: Theme.font
                   }
                 }
 
@@ -249,8 +255,8 @@ PanelWindow {
                         ? wsData.apps.length + " app" + (wsData.apps.length > 1 ? "s" : "")
                         : "empty")
                   color: wsCard.isActive ? Colors.ws_status_active : Colors.ws_status_inactive
-                  font.pixelSize: 9
-                  font.family: "JetBrainsMono Nerd Font"
+                  font.pixelSize: 11
+                  font.family: Theme.font
                   Layout.fillWidth: true
                 }
               }
@@ -318,16 +324,17 @@ PanelWindow {
                           Text {
                             text: appData.title || appData.class || "Unknown"
                             color: Colors.ws_app_title
-                            font.pixelSize: 9
-                            font.family: "JetBrainsMono Nerd Font"
+                            font.pixelSize: 11
+                            font.family: Theme.font
                             elide: Text.ElideRight
                             Layout.fillWidth: true
                           }
 
                           Text {
+                            font.family: Theme.font
                             text: "✕"
                             color: Colors.ws_app_close_icon 
-                            font.pixelSize: 8
+                            font.pixelSize: 11
                             visible: appHoverHandler.hovered && !workspaceOverview.draggingWindow
                             MouseArea {
                               anchors.fill: parent
@@ -376,8 +383,8 @@ PanelWindow {
                     visible: wsData.apps && wsData.apps.length > 5
                     text: "+" + ((wsData.apps ? wsData.apps.length : 0) - 5) + " more"
                     color: Colors.ws_more_text
-                    font.pixelSize: 9
-                    font.family: "JetBrainsMono Nerd Font"
+                    font.pixelSize: 11
+                    font.family: Theme.font
                     leftPadding: 5
                   }
 
@@ -389,8 +396,8 @@ PanelWindow {
                       anchors.centerIn: parent
                       text: "empty"
                       color: Colors.outline_variant
-                      font.pixelSize: 9
-                      font.family: "JetBrainsMono Nerd Font"
+                      font.pixelSize: 11
+                      font.family: Theme.font
                     }
                   }
                 }
@@ -448,8 +455,8 @@ PanelWindow {
         Text {
           text: workspaceOverview.draggingTitle || workspaceOverview.draggingClass
           color: Colors.text
-          font.pixelSize: 9
-          font.family: "JetBrainsMono Nerd Font"
+          font.pixelSize: 11
+          font.family: Theme.font
           elide: Text.ElideRight
           Layout.fillWidth: true
         }

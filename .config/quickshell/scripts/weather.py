@@ -13,7 +13,7 @@ URL = (
     "https://api.open-meteo.com/v1/forecast"
     f"?latitude={LAT}&longitude={LON}&timezone=auto&forecast_days={DAYS}"
     "&temperature_unit=celsius&wind_speed_unit=kn"
-    "&current=weather_code,is_day"
+    "&current=weather_code,is_day,temperature_2m"
     "&daily=weather_code,temperature_2m_max,temperature_2m_min,"
     "precipitation_sum,wind_speed_10m_max"
 )
@@ -55,7 +55,7 @@ def main():
             "code": cur["weather_code"],
             "is_day": bool(cur["is_day"]),
             "text": DESC.get(cur["weather_code"], "Unknown"),
-            "temp": forecast[0]["max"],  # sama seperti sebelumnya: max hari ini
+            "temp": f"{round(cur['temperature_2m'])}°C" if cur.get("temperature_2m") is not None else forecast[0]["max"],
             "city": CITY,
             "lat": str(LAT)[:5],
             "lon": str(LON)[:5],

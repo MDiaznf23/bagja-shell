@@ -85,14 +85,20 @@ PanelWindow {
     anchors.centerIn: parent
     width: actionRow.width + 40
     height: actionRow.height + 40
-    gradient: Gradient {
-      orientation: Gradient.Horizontal
-      GradientStop { position: 0.0; color: Colors.background }
-      GradientStop { position: 0.9; color: Colors.background_variant1 }
+    color: "transparent"
+
+    BezelFill {
+      anchors.fill: parent
+      radius: Theme.radiusPanel
+      outlined: true
+      originX: panel.x
+      originY: panel.y
+      screenW: powerMenu.width
+      screenH: powerMenu.height
     }
     radius: 16
     border.color: Colors.outline_variant
-    border.width: 2
+    border.width: 0
 
     opacity: isShowing ? 1 : 0
     Behavior on opacity {
@@ -149,7 +155,7 @@ PanelWindow {
             color: parent.isSelected 
             ? Colors.power_item_active_label
             : Colors.power_item_inactive_label
-            font.family: "JetBrainsMono Nerd Font"
+            font.family: Theme.font
             font.pixelSize: 11
             Behavior on color { ColorAnimation { duration: 150 } }
           }

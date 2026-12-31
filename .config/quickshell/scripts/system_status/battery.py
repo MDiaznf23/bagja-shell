@@ -15,6 +15,7 @@ class BatteryModule(Module):
     def __init__(self, ctx):
         super().__init__(ctx)
         self.capacity = 0
+        self.props = {}
 
     def defaults(self):
         return {
@@ -22,6 +23,10 @@ class BatteryModule(Module):
             "bat_capacity": 0,
             "bat_charging": False,
             "bat_desc": "0%",
+            "bat_full": False,
+            "bat_minutes": 0,
+            "bat_health": 0,
+            "bat_watt": 0.0,
         }
 
     def start(self):
@@ -40,7 +45,9 @@ class BatteryModule(Module):
                 vendor = str(p.get("Vendor", "")).strip()
                 model = str(p.get("Model", "")).strip()
                 self.capacity = int(p.get("Percentage", 0))
+                self.props = dict(p)
                 self.publish(
+                    **self._detail(),
                     bat_model=" ".join(x for x in (vendor, model) if x) or "Unknown",
                     bat_capacity=self.capacity,
                     bat_desc=f"{self.capacity}%",
@@ -59,8 +66,20 @@ class BatteryModule(Module):
         except Exception as e:
             log(self.name, f"error: {e}")
 
+    def _detail(self) -> dict:
+        """Sisa waktu (menit), kesehatan (%), dan daya (watt) untuk tooltip."""
+        state = int(self.props.get("State", 0))
+        seconds = self.props.get("TimeToFull" if state == 1 else "TimeToEmpty", 0)
+        return {
+            "bat_full": state == 4,
+            "bat_minutes": int(seconds) // 60,
+            "bat_health": int(self.props.get("Capacity", 0)),
+            "bat_watt": round(float(self.props.get("EnergyRate", 0)), 1),
+        }
+
     def _on_changed(self, iface, changed, invalidated):
-        fields = {}
+        self.props.update(changed)
+        fields = self._detail()
         if "Percentage" in changed:
             self.capacity = int(changed["Percentage"])
             fields["bat_capacity"] = self.capacity

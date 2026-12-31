@@ -1,44 +1,94 @@
 import QtQuick
+import QtQuick.Controls
 import QtQuick.Layouts
 import Quickshell
-import QtQuick.Controls
-import Quickshell.Wayland
 import Quickshell.Io
-import Qt5Compat.GraphicalEffects
+import Quickshell.Wayland
+import Quickshell.Widgets
 import "../services"
+import "../components"
 import ".."
 
 PanelWindow {
   id: root
 
-  implicitWidth: 544
-  implicitHeight: 438
-
-  anchors {
-    top: true
-    bottom: true
-    left: true
-    right: true
-  }
-
-  margins {
-    top: 28
-  }
-
+  anchors { top: true; bottom: true; left: true; right: true }
+  margins { top: Theme.barHeight - 1 }
   color: "transparent"
 
   exclusionMode: ExclusionMode.Ignore
   WlrLayershell.layer: WlrLayer.Overlay
-  WlrLayershell.keyboardFocus: WlrKeyboardFocus.None
+  WlrLayershell.keyboardFocus: visible ? WlrKeyboardFocus.Exclusive : WlrKeyboardFocus.None
 
   signal requestClose()
-
-  property var categoryApps: ({})
-  property var categories: []
-  property int currentCategoryIndex: 0
-  property bool isShowing: false
-  property bool isLoading: false
   signal requestPowerMenu()
+
+  property bool isShowing: false
+  property string category: "Pinned"
+  property var pinned: []
+  property bool navigating: false   // sorotan hanya muncul saat memakai keyboard
+
+  readonly property var categoryNames: ({
+    AudioVideo: "Multimedia", Audio: "Multimedia", Video: "Multimedia",
+    Development: "Development", Education: "Education", Game: "Games",
+    Graphics: "Graphics", Network: "Internet", Office: "Office",
+    Science: "Science", Settings: "Settings", System: "System", Utility: "Accessories"
+  })
+
+  // Semua aplikasi, tanpa duplikat, urut nama
+  readonly property var apps: {
+    var seen = {}, list = []
+    var all = DesktopEntries.applications.values
+    for (var i = 0; i < all.length; i++) {
+      var app = all[i]
+      if (!app || !app.name) continue
+      var key = app.id || app.name
+      if (seen[key]) continue
+      seen[key] = true
+      list.push(app)
+    }
+    return list.sort((a, b) => a.name.localeCompare(b.name))
+  }
+
+  function categoryOf(app) {
+    var cats = app.categories || []
+    if (cats.indexOf("X-WayDroid-App") !== -1) return "WayDroid"
+    for (var i = 0; i < cats.length; i++)
+      if (categoryNames[cats[i]]) return categoryNames[cats[i]]
+    return "Other"
+  }
+
+  readonly property var categories: {
+    var found = {}
+    apps.forEach(a => found[categoryOf(a)] = true)
+    return ["Pinned", "All apps"].concat(Object.keys(found).sort())
+  }
+
+  readonly property var shownApps: {
+    var q = searchInput.text.trim().toLowerCase()
+    if (q !== "")
+      return apps.filter(a => a.name.toLowerCase().includes(q)
+        || (a.genericName || "").toLowerCase().includes(q)
+        || (a.comment || "").toLowerCase().includes(q))
+        .sort((a, b) => b.name.toLowerCase().startsWith(q) - a.name.toLowerCase().startsWith(q))
+    if (category === "All apps") return apps
+    if (category === "Pinned")
+      return pinned.map(p => apps.find(a => a.id === p || a.icon === p)
+        || apps.find(a => (a.id || "").toLowerCase().includes(String(p).toLowerCase()))).filter(a => a)
+    return apps.filter(a => categoryOf(a) === category)
+  }
+
+  function iconFor(app) {
+    if (!app || !app.icon) return "image://icon/application-x-executable"
+    if (app.icon.startsWith("/")) return "file://" + app.icon
+    return Quickshell.iconPath(app.icon, true) || "file://" + Quickshell.shellDir + "/assets/error.png"
+  }
+
+  function launch(app) {
+    if (!app) return
+    app.execute()
+    root.requestClose()
+  }
 
   Timer {
     id: showTimer
@@ -47,725 +97,347 @@ PanelWindow {
   }
 
   onVisibleChanged: {
+    isShowing = false
+    contextMenu.visible = false
     if (visible) {
-      isShowing = false
+      searchInput.text = ""
+      navigating = false
+      loadPinned.running = true
       showTimer.start()
+      Qt.callLater(() => searchInput.forceActiveFocus())
     }
   }
 
-  onIsShowingChanged: {
-    if (!isShowing) contextMenu.visible = false
-  }
-
-  Connections {
-    target: DesktopEntries.applications
-    function onValuesChanged() {
-      reloadTimer.restart()
+  Process {
+    id: loadPinned
+    command: ["python3", Quickshell.shellDir + "/scripts/app_manager.py", "export"]
+    stdout: SplitParser {
+      onRead: data => { try { root.pinned = JSON.parse(data.trim()) } catch (e) {} }
     }
   }
 
-  Component.onCompleted: {
-    if (DesktopEntries.applications.values.length > 0) {
-      loadApplications()
-    } else {
-      console.log("Waiting for desktop entries to load...")
-      delayTimer.start()
-    }
-  }
-
-  Timer {
-    id: reloadTimer
-    interval: 200
-    repeat: false
-    onTriggered: loadApplications()
-  }
-
-  Timer {
-    id: delayTimer
-    interval: 100
-    repeat: true
-    triggeredOnStart: false
-
-    onTriggered: {
-      console.log("Checking desktop entries... Count:", DesktopEntries.applications.values.length)
-      if (DesktopEntries.applications.values.length > 0) {
-        loadApplications()
-        delayTimer.stop()
-      }
-    }
-  }
-
-  function loadApplications() {
-    if (root.isLoading) return
-    root.isLoading = true
-
-    var appsByCategory = {}
-    var seenIds = {}  // ← filter duplikat by id
-
-    for (var i = 0; i < DesktopEntries.applications.values.length; i++) {
-        var app = DesktopEntries.applications.values[i]
-
-        if (!app || !app.name) continue
-
-        var appId = app.id || app.name
-        if (seenIds[appId]) continue
-        seenIds[appId] = true
-
-        var mainCategories = ["AudioVideo", "Audio", "Video", "Development", "Education",
-            "Game", "Graphics", "Network", "Office", "Science", "Settings", "System", "Utility"]
-
-        var category = "Other"
-        if (app.categories && app.categories.length > 0) {
-            if (app.categories.indexOf("X-WayDroid-App") !== -1) {
-                category = "WayDroid"
-            } else {
-                for (var c = 0; c < app.categories.length; c++) {
-                    if (mainCategories.indexOf(app.categories[c]) !== -1) {
-                        category = app.categories[c]
-                        break
-                    }
-                }
-            }
-        }
-
-        var categoryMapping = {
-            "AudioVideo": "Multimedia",
-            "Audio": "Multimedia",
-            "Video": "Multimedia",
-            "Development": "Development",
-            "Game": "Games",
-            "Graphics": "Graphics",
-            "Network": "Internet",
-            "Office": "Office",
-            "Settings": "Settings",
-            "System": "System",
-            "Utility": "Accessories"
-        }
-
-        if (categoryMapping[category]) {
-            category = categoryMapping[category]
-        }
-
-        if (!appsByCategory[category]) {
-            appsByCategory[category] = []
-        }
-
-        appsByCategory[category].push(app)
-    }
-
-    root.categoryApps = appsByCategory
-    root.categories = Object.keys(appsByCategory).sort()
-
-    if (root.currentCategoryIndex >= root.categories.length) {
-        root.currentCategoryIndex = 0
-    }
-
-    categoryModel.clear()
-    for (var j = 0; j < root.categories.length; j++) {
-        categoryModel.append({ categoryName: root.categories[j] })
-    }
-
-    if (root.categories.length > 0) {
-        updateAppList()
-    }
-
-    root.isLoading = false
-  }
-
-  ListModel {
-    id: categoryModel
-  }
-
-  ListModel {
-    id: appListModel
-  }
-
-  function updateAppList() {
-    appListModel.clear()
-    var catName = root.categories[currentCategoryIndex]
-    var apps = root.categoryApps[catName] || []
-
-    for (var i = 0; i < apps.length; i++) {
-      appListModel.append({
-        name: apps[i].name,
-        icon: apps[i].icon,
-        comment: apps[i].comment,
-        desktopEntry: apps[i]
-      })
-    }
-  }
-
+  // Klik di luar menu menutupnya
   MouseArea {
     anchors.fill: parent
-    onClicked: {
-      if (contextMenu.visible) {
-        contextMenu.visible = false
-      } else {
-        root.requestClose()
-      }
-    }
+    onClicked: contextMenu.visible ? contextMenu.visible = false : root.requestClose()
   }
 
-  Rectangle {
-    id: mainRect
-    width: 530
-    height: 350
-    anchors.top: parent.top
-    anchors.left: parent.left
-    anchors.leftMargin: 13
-    gradient: Gradient {
-      orientation: Gradient.Horizontal
-      GradientStop { position: 0.1; color: Colors.topbar_gradient1  }
-      GradientStop { position: 0.5; color: Colors.topbar_gradient2 }
-      GradientStop { position: 0.99; color: Colors.topbar_gradient3 }
-    }
-
-    radius: 12
-    border.color: Colors.outline_variant
-    border.width: 2
-
-    opacity: root.isShowing ? 1 : 0
-    Behavior on opacity {
-      NumberAnimation { duration: 250; easing.type: Easing.OutCubic }
-    }
-
-    transform: Translate {
-      y: root.isShowing ? 0 : -420
-      Behavior on y {
-        NumberAnimation { duration: 300; easing.type: Easing.OutCubic }
-      }
-    }
-
-    MouseArea {
-      anchors.fill: parent
-      anchors.rightMargin: -12
-      anchors.bottomMargin: -12
-      onClicked: contextMenu.visible = false
-    }
+  AttachedPanel {
+    id: panel
+    side: "topLeft"
+    open: root.isShowing
+    x: Theme.sideWidth - 1
+    width: 600
+    height: 470
+    originX: x
+    originY: Theme.barHeight - 1
+    screenW: root.width
+    screenH: root.height + Theme.barHeight - 1
 
     ColumnLayout {
       anchors.fill: parent
-      spacing: 0
+      anchors.leftMargin: Theme.padBar
+      anchors.rightMargin: Theme.pad
+      anchors.topMargin: Theme.padTop
+      anchors.bottomMargin: Theme.pad
+      spacing: 14
+
+      // Pencarian
+      Rectangle {
+        Layout.fillWidth: true
+        Layout.preferredHeight: 44
+        radius: 22
+        color: Theme.card
+        border.width: 1
+        border.color: searchInput.text !== "" ? Theme.accent : "transparent"
+
+        SvgIcon {
+          x: 18
+          anchors.verticalCenter: parent.verticalCenter
+          source: Icons.url("search")
+          size: 17
+          color: Theme.textMuted
+        }
+
+        TextInput {
+          id: searchInput
+          anchors.fill: parent
+          anchors.leftMargin: 48
+          anchors.rightMargin: 18
+          verticalAlignment: TextInput.AlignVCenter
+          clip: true
+          color: Theme.text
+          selectionColor: Theme.accent
+          selectedTextColor: Theme.accentText
+          font.family: Theme.font
+          font.pixelSize: 14
+          onTextChanged: {
+            root.navigating = text !== ""
+            grid.currentIndex = 0
+          }
+
+          Keys.onPressed: event => {
+            var n = grid.count, i = grid.currentIndex
+            if (event.key === Qt.Key_Escape) {
+              if (text !== "") text = ""
+              else root.requestClose()
+            } else if (event.key === Qt.Key_Return || event.key === Qt.Key_Enter) {
+              if (root.navigating) root.launch(root.shownApps[Math.max(0, i)])
+            } else if (n > 0 && (event.key === Qt.Key_Down || event.key === Qt.Key_Up || event.key === Qt.Key_Tab)) {
+              if (!root.navigating) { root.navigating = true; grid.currentIndex = 0 }
+              else if (event.key === Qt.Key_Down) grid.currentIndex = Math.min(n - 1, i + 4)
+              else if (event.key === Qt.Key_Up) grid.currentIndex = Math.max(0, i - 4)
+              else grid.currentIndex = (i + 1) % n
+            } else return
+            event.accepted = true
+          }
+
+          Text {
+            anchors.fill: parent
+            verticalAlignment: Text.AlignVCenter
+            visible: searchInput.text === ""
+            text: "Search apps"
+            color: Theme.textMuted
+            font.family: Theme.font
+            font.pixelSize: 14
+          }
+        }
+      }
 
       RowLayout {
         Layout.fillWidth: true
         Layout.fillHeight: true
-        spacing: 0
+        spacing: 18
 
-        Item {
+        // Kategori
+        ListView {
+          id: catList
+          Layout.preferredWidth: 146
           Layout.fillHeight: true
-          Layout.preferredWidth: 192
+          clip: true
+          spacing: 2
+          model: root.categories
+          boundsBehavior: Flickable.StopAtBounds
 
-          Rectangle {
-            anchors.fill: parent
-            color: "transparent"
-
-            ColumnLayout {
-              anchors.fill: parent
-              anchors.rightMargin: 10
-              anchors.topMargin: 10 
-              anchors.bottomMargin: 10 
-              anchors.leftMargin: 12
-              spacing: 8
-
-              Text {
-                text: "Categories"
-                color: Colors.text
-                font.bold: true
-                font.pixelSize: 14
-              }
-
-              Rectangle {
-                Layout.fillWidth: true
-                height: 1
-                color: Colors.outline
-              }
-
-              Item {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-
-                ListView {
-                  anchors.fill: parent
-                  model: categoryModel
-                  spacing: 4
-                  currentIndex: root.currentCategoryIndex
-
-                  ScrollBar.vertical: ScrollBar {
-                    policy: ScrollBar.AsNeeded
-                    width: 3
-                    contentItem: Rectangle {
-                      implicitWidth: 2
-                      implicitHeight: 2
-                      radius: 2
-                      color: Colors.scrollbar_thumb
-                      opacity: parent.pressed ? 1.0 : parent.hovered ? 0.8 : 0.5
-                    }
-                    background: Rectangle {
-                      implicitWidth: 2
-                      radius: 2
-                      color: Colors.scrollbar_track
-                      opacity: 0.5
-                    }
-                  }
-
-                  delegate: MouseArea {
-                    width: ListView.view.width
-                    height: 35
-                    hoverEnabled: true
-
-                    Rectangle {
-                      anchors.fill: parent
-                      anchors.rightMargin: 5
-                      color: {
-                        if (root.currentCategoryIndex === index)
-                          return Colors.category_selected
-                        if (parent.containsMouse)
-                          return Qt.alpha(Colors.category_hovered, 0.7)
-                        return "transparent"
-                      }
-                      radius: 6
-
-                      RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 10
-                        spacing: 8
-
-                        Text {
-                          text: model.categoryName
-                          color: root.currentCategoryIndex === index ? Colors.text : Colors.text_variant1 
-                          font.pixelSize: 12
-                          Layout.fillWidth: true
-                        }
-                      }
-                    }
-
-                    onClicked: {
-                      root.currentCategoryIndex = index
-                      root.updateAppList()
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-
-        Rectangle { Layout.preferredWidth: 2; Layout.fillHeight: true; color: Colors.outline_variant }
-
-        Item {
-          Layout.fillHeight: true
-          Layout.fillWidth: true
-
-          Rectangle {
-            anchors.fill: parent
-            anchors.rightMargin: 12
-            color: "transparent"
-
-            ColumnLayout {
-              anchors.fill: parent
-              anchors.rightMargin: 0
-              anchors.topMargin: 10 
-              anchors.bottomMargin: 10 
-              anchors.leftMargin: 12
-              spacing: 8
-
-              RowLayout {
-                Layout.fillWidth: true
-
-                Text {
-                  text: root.categories[root.currentCategoryIndex] || "Applications"
-                  color: Colors.text
-                  font.bold: true
-                  font.pixelSize: 14
-                  Layout.fillWidth: true
-                }
-
-                Text {
-                  text: appListModel.count + " apps"
-                  color: Colors.text
-                  font.pixelSize: 11
-                }
-              }
-
-              Rectangle {
-                Layout.fillWidth: true
-                height: 1
-                color: Colors.outline
-              }
-
-              Item {
-                Layout.fillWidth: true
-                Layout.fillHeight: true
-                clip: true
-
-                ListView {
-                  anchors.fill: parent
-                  model: appListModel
-                  spacing: 4
-
-                  ScrollBar.vertical: ScrollBar {
-                    policy: ScrollBar.AsNeeded
-                    width: 3
-                    contentItem: Rectangle {
-                      implicitWidth: 4
-                      implicitHeight: 4
-                      radius: 2
-                      color: Colors.scrollbar_thumb
-                      opacity: parent.pressed ? 1.0 : parent.hovered ? 0.8 : 0.5
-                    }
-                    background: Rectangle {
-                      implicitWidth: 4
-                      radius: 2
-                      color: Colors.scrollbar_track
-                      opacity: 0.5
-                    }
-                  }
-
-                  delegate: MouseArea {
-                    width: ListView.view.width
-                    height: 45
-                    hoverEnabled: true
-
-                    acceptedButtons: Qt.LeftButton | Qt.RightButton
-
-                    onClicked: (mouse) => {
-                      if (mouse.button === Qt.RightButton) {
-                        contextMenu.appName = model.icon
-                        var pos = mapToItem(null, 0, 0)
-                        contextMenu.x = pos.x + width - contextMenu.width
-                        contextMenu.y = pos.y + 4
-                        contextMenu.visible = true
-                      } else {
-                        model.desktopEntry.execute()
-                        root.requestClose()
-                      }
-                    }
-
-                    Rectangle {
-                      anchors.fill: parent
-                      anchors.rightMargin: 5
-                      color: parent.containsMouse 
-                        ? Colors.container_level_1_variant1 
-                        : "transparent"
-                      radius: 6
-                      border.color: "transparent"
-                      border.width: 2
-
-                      RowLayout {
-                        anchors.fill: parent
-                        anchors.leftMargin: 8
-                        anchors.rightMargin: 12
-                        spacing: 12
-
-                        Rectangle {
-                          Layout.preferredWidth: 32
-                          Layout.preferredHeight: 32
-                          color: Colors.container_level_1
-                          radius: 6
-                          border.color: Colors.outline_variant
-                          border.width: 2
-
-                          Image {
-                            anchors.centerIn: parent
-                            width: 24
-                            height: 24
-                            source: {
-                              if (!model.icon) return "image://icon/application-x-executable"
-                              if (model.icon.startsWith("/")) return Qt.resolvedUrl(model.icon)
-                              var path = Quickshell.iconPath(model.icon, true)
-                              if (!path) return Qt.resolvedUrl(Quickshell.shellDir + "/assets/error.png")
-                              return path
-                            }
-                            sourceSize: Qt.size(24, 24)
-                            fillMode: Image.PreserveAspectFit
-
-                            onStatusChanged: {
-                              if (status === Image.Error)
-                                source = "image://icon/application-x-executable"
-                            }
-                          }
-                        }
-
-                        ColumnLayout {
-                          Layout.fillWidth: true
-                          spacing: 2
-
-                          Text {
-                            text: model.name
-                            color: Colors.text
-                            font.pixelSize: 13
-                            elide: Text.ElideRight
-                            Layout.fillWidth: true
-                          }
-
-                          Text {
-                            text: model.comment || "No description"
-                            color: Colors.text
-                            font.pixelSize: 10
-                            elide: Text.ElideRight
-                            Layout.fillWidth: true
-                          }
-                        }
-                      }
-                    }
-                  }
-                }
-              }
-            }
-          }
-        }
-      }
-
-      Rectangle { 
-        Layout.fillWidth: true; 
-        Layout.preferredHeight: 2; 
-        color: Colors.outline_variant 
-      }
-
-      Rectangle {
-        Layout.fillWidth: true
-        height: 48
-        color: "transparent"
-
-        RowLayout {
-          anchors.fill: parent
-          anchors.topMargin: 0
-          anchors.leftMargin: 16
-          anchors.rightMargin: 10
-          spacing: 10
-
-          Item {
-            width: 28; height: 28
-            Layout.alignment: Qt.AlignVCenter
-
+          delegate: Rectangle {
+            required property string modelData
+            readonly property bool active: searchInput.text === "" && root.category === modelData
+            width: catList.width
+            height: 38
+            radius: Theme.radiusItem
+            color: active ? Theme.card : catArea.containsMouse ? Theme.cardHover : "transparent"
             Text {
-              anchors.centerIn: parent
-              text: ""
-              font.pixelSize: 18
-              font.family: "JetBrainsMono Nerd Font"
-              color: Colors.text
+              x: 14
+              width: parent.width - 28
+              anchors.verticalCenter: parent.verticalCenter
+              elide: Text.ElideRight
+              text: modelData
+              color: parent.active ? Theme.accent : Theme.text
+              font.family: Theme.font
+              font.pixelSize: 13
+              font.weight: parent.active ? Font.DemiBold : Font.Normal
             }
-
             MouseArea {
+              id: catArea
               anchors.fill: parent
+              hoverEnabled: true
               cursorShape: Qt.PointingHandCursor
               onClicked: {
-                root.requestClose()
-                Qt.callLater(() => { isShellSettingsVisible = true })
+                contextMenu.visible = false
+                searchInput.text = ""
+                root.category = modelData
+                grid.positionViewAtBeginning()
               }
             }
           }
+        }
 
-          Item {
-            width: 28
-            height: 28
-            Layout.alignment: Qt.AlignVCenter
+        // Aplikasi
+        Item {
+          Layout.fillWidth: true
+          Layout.fillHeight: true
 
-            Image {
-              id: profileImg
-              anchors.fill: parent
-              source: Qt.resolvedUrl(Quickshell.shellDir + "/assets/profile.jpg")
-              fillMode: Image.PreserveAspectCrop
-              layer.enabled: true
-              layer.effect: OpacityMask {
-                maskSource: Rectangle {
-                  width: profileImg.width
-                  height: profileImg.height
-                  radius: 14
-                  visible: false
+          GridView {
+            id: grid
+            anchors.fill: parent
+            clip: true
+            cellWidth: Math.floor(width / 4)
+            cellHeight: 98
+            boundsBehavior: Flickable.StopAtBounds
+            model: root.shownApps
+            onContentYChanged: contextMenu.visible = false
+
+            ScrollBar.vertical: ScrollBar {
+              policy: ScrollBar.AsNeeded
+              visible: size < 1
+              contentItem: Rectangle { implicitWidth: 3; radius: 1.5; color: Theme.textFaint; opacity: parent.active ? 0.8 : 0.3 }
+            }
+
+            delegate: Item {
+              id: cell
+              required property var modelData
+              required property int index
+              width: grid.cellWidth
+              height: grid.cellHeight
+
+              Rectangle {
+                id: tile
+                readonly property bool selected: root.navigating && grid.currentIndex === cell.index
+                width: 54; height: 54
+                radius: 17
+                y: 4
+                anchors.horizontalCenter: parent.horizontalCenter
+                color: cellArea.containsMouse || selected ? Theme.cardHover : Theme.card
+                border.width: selected ? 1 : 0
+                border.color: Theme.accent
+                scale: cellArea.pressed ? 0.94 : 1
+                Behavior on color { ColorAnimation { duration: Theme.durFast } }
+                Behavior on scale { NumberAnimation { duration: Theme.durFast } }
+                Image {
+                  id: appIcon
+                  anchors.centerIn: parent
+                  width: 34; height: 34
+                  sourceSize: Qt.size(68, 68)
+                  source: root.iconFor(cell.modelData)
+                  fillMode: Image.PreserveAspectFit
+                  asynchronous: true
+                  onStatusChanged: if (status === Image.Error) source = "file://" + Quickshell.shellDir + "/assets/error.png"
+                }
+              }
+              Text {
+                anchors.top: tile.bottom
+                anchors.topMargin: 7
+                width: parent.width - 8
+                x: 4
+                horizontalAlignment: Text.AlignHCenter
+                elide: Text.ElideRight
+                maximumLineCount: 1
+                text: cell.modelData.name
+                color: Theme.text
+                font.family: Theme.font
+                font.pixelSize: 12
+              }
+              MouseArea {
+                id: cellArea
+                anchors.fill: parent
+                hoverEnabled: true
+                cursorShape: Qt.PointingHandCursor
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onClicked: mouse => {
+                  if (mouse.button === Qt.RightButton) {
+                    var pos = mapToItem(contextMenu.parent, mouse.x, mouse.y)
+                    contextMenu.appName = cell.modelData.icon
+                    contextMenu.x = Math.min(pos.x, panel.x + panel.width - contextMenu.width)
+                    contextMenu.y = pos.y
+                    contextMenu.visible = true
+                  } else if (contextMenu.visible) contextMenu.visible = false
+                  else root.launch(cell.modelData)
                 }
               }
             }
           }
 
           Text {
-            id: usernameText
-            color: Colors.text
-            font.family: "JetBrainsMono Nerd Font"
-            font.pixelSize: 14
-            Layout.fillWidth: true
-
-            Process {
-              command: ["whoami"]
-              running: true
-              stdout: SplitParser {
-                onRead: data => usernameText.text = data.trim()
-              }
-            }
+            anchors.centerIn: parent
+            visible: grid.count === 0
+            text: searchInput.text !== "" ? "No matching apps" : "Nothing here yet"
+            color: Theme.textMuted
+            font.family: Theme.font
+            font.pixelSize: 13
           }
+        }
+      }
 
-          Item {
-            width: 32
-            height: 32
-            z: 10
+      // Profil, setelan, daya
+      RowLayout {
+        Layout.fillWidth: true
+        Layout.preferredHeight: 40
+        spacing: 12
 
-            Text {
+        ClippingRectangle {
+          Layout.leftMargin: 4
+          Layout.preferredWidth: 36
+          Layout.preferredHeight: 36
+          radius: 18
+          color: Theme.card
+          Image {
+            anchors.fill: parent
+            source: "file://" + Quickshell.shellDir + "/assets/profile.jpg"
+            sourceSize: Qt.size(72, 72)
+            fillMode: Image.PreserveAspectCrop
+          }
+        }
+
+        Text {
+          Layout.fillWidth: true
+          text: Quickshell.env("USER") || ""
+          color: Theme.text
+          font.family: Theme.font
+          font.pixelSize: 14
+          font.weight: Font.DemiBold
+          elide: Text.ElideRight
+        }
+
+        Repeater {
+          model: ["settings", "power"]
+          Rectangle {
+            required property string modelData
+            Layout.preferredWidth: 40
+            Layout.preferredHeight: 40
+            radius: 20
+            color: footArea.containsMouse ? Theme.cardHover : Theme.card
+            SvgIcon {
               anchors.centerIn: parent
-              text: "\uf011"
-              font.family: "JetBrainsMono Nerd Font"
-              font.pixelSize: 16
-              color: Colors.text
+              source: Icons.url(modelData)
+              size: 18
+              color: Theme.text
             }
-
             MouseArea {
+              id: footArea
               anchors.fill: parent
+              hoverEnabled: true
               cursorShape: Qt.PointingHandCursor
-              onClicked: (mouse) => {
-                mouse.accepted = true
+              onClicked: {
                 root.requestClose()
-                root.requestPowerMenu()
+                if (modelData === "power") root.requestPowerMenu()
+                else Qt.callLater(() => { isShellSettingsVisible = true })
               }
             }
           }
         }
       }
     }
-
-    Canvas {
-      id: rightWing
-      width: 14; height: 14
-      anchors.top: mainRect.top
-      anchors.right: mainRect.right
-      anchors.rightMargin: -12
-      z: 10
-      onPaint: {
-        var ctx = getContext("2d")
-        ctx.reset()
-        ctx.fillStyle = Colors.topbar_gradient3 
-        ctx.lineWidth = 2
-        ctx.beginPath()
-        ctx.moveTo(14, 0)
-        ctx.lineTo(14, 2)
-        ctx.arc(14, 14, 12, Math.PI / 2, Math.PI, true)
-        ctx.lineTo(2, 14)
-        ctx.lineTo(0, 14)
-        ctx.lineTo(0, 0)
-        ctx.closePath()
-        ctx.fill()
-      }
-    }
-
-    Canvas {
-      id: rightWing1
-      width: 14; height: 14
-      anchors.top: mainRect.top
-      anchors.right: mainRect.right
-      anchors.rightMargin: -12
-      z: 10
-      onPaint: {
-        var ctx = getContext("2d")
-        ctx.reset()
-        ctx.fillStyle = Colors.outline_variant
-        ctx.lineWidth = 2
-        ctx.beginPath()
-        ctx.moveTo(14, 0)
-        ctx.lineTo(14, 2)
-        ctx.arc(14, 14, 12, Math.PI / 2, Math.PI, true)
-        ctx.lineTo(2, 14)
-        ctx.lineTo(0, 14)
-        ctx.arc(14, 14, 14, Math.PI, Math.PI / 2, false)
-        ctx.closePath()
-        ctx.fill()
-      }
-    }
-
-    Canvas {
-      id: leftWing
-      width: 14; height: 14
-      anchors.bottom: mainRect.bottom
-      anchors.left: mainRect.left
-      anchors.bottomMargin: -12
-      z: 10
-      onPaint: {
-        var ctx = getContext("2d")
-        ctx.reset()
-        ctx.fillStyle = Colors.topbar_gradient1 
-        ctx.lineWidth = 2
-        ctx.beginPath()
-        ctx.moveTo(14, 0)
-        ctx.lineTo(14, 2)
-        ctx.arc(14, 14, 12, Math.PI / 2, Math.PI, true)
-        ctx.lineTo(2, 14)
-        ctx.lineTo(0, 14)
-        ctx.lineTo(0, 0)
-        ctx.closePath()
-        ctx.fill()
-      }
-    }
-
-    Canvas {
-      id: leftWing1
-      width: 14; height: 14
-      anchors.bottom: mainRect.bottom
-      anchors.left: mainRect.left
-      anchors.bottomMargin: -12
-      z: 10
-      onPaint: {
-        var ctx = getContext("2d")
-        ctx.reset()
-        ctx.fillStyle = Colors.outline_variant
-        ctx.lineWidth = 2
-        ctx.beginPath()
-        ctx.moveTo(14, 0)
-        ctx.lineTo(14, 2)
-        ctx.arc(14, 14, 12, Math.PI / 2, Math.PI, true)
-        ctx.lineTo(2, 14)
-        ctx.lineTo(0, 14)
-        ctx.arc(14, 14, 14, Math.PI, Math.PI / 2, false)
-        ctx.closePath()
-        ctx.fill()
-      }
-    }
-
-    Rectangle {
-      id: topPatch
-      height: 12
-      gradient: Gradient {
-        orientation: Gradient.Horizontal
-        GradientStop { position: 0.1; color: Colors.topbar_gradient1  }
-        GradientStop { position: 0.5; color: Colors.topbar_gradient2 }
-        GradientStop { position: 0.99; color: Colors.topbar_gradient3 }
-      }
-      anchors.top: mainRect.top
-      anchors.left: mainRect.left
-      anchors.right: mainRect.right
-    }
-
-    Rectangle {
-      id: leftPatch
-      height: parent.height
-      width: 12
-      color: Colors.topbar_gradient1 
-      anchors.top: mainRect.top
-      anchors.left: mainRect.left
-    }
   }
 
+  // Klik kanan: tambahkan ke dock
   Rectangle {
     id: contextMenu
     property string appName
     visible: false
-    width: 140
-    height: 36
-    z: 999
-    color: Colors.context_menu_bg
-    radius: 6
-    border.color: Colors.outline
+    width: 150
+    height: 40
+    z: 99
+    color: Theme.base
+    radius: Theme.radiusItem
+    border.color: Theme.line
     border.width: 1
-
+    Rectangle {
+      anchors.fill: parent
+      anchors.margins: 4
+      radius: 8
+      color: ctxArea.containsMouse ? Theme.cardHover : "transparent"
+    }
+    Text {
+      anchors.centerIn: parent
+      text: "Add to dock"
+      color: Theme.text
+      font.family: Theme.font
+      font.pixelSize: 13
+    }
     MouseArea {
+      id: ctxArea
       anchors.fill: parent
       hoverEnabled: true
-      Rectangle {
-        anchors.fill: parent
-        color: parent.containsMouse 
-          ? Colors.context_menu_hovered 
-          : "transparent"
-        radius: 6
-      }
-      Text { anchors.centerIn: parent; text: "Add to Panel"; color: Colors.text_variant1; font.pixelSize: 12 }
       onClicked: {
         addProcess.command = ["python3", Quickshell.shellDir + "/scripts/app_manager.py", "add", contextMenu.appName]
         addProcess.running = true
@@ -777,5 +449,6 @@ PanelWindow {
   Process {
     id: addProcess
     command: ["echo", ""]
+    onExited: loadPinned.running = true
   }
 }

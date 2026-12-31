@@ -4,342 +4,249 @@ import Quickshell
 import Quickshell.Io
 import Quickshell.Widgets
 import "../services"
+import "../components"
 import ".."
 
 Item {
   id: root
-  implicitWidth: mediaColumn.width
-  implicitHeight: mediaColumn.height
+  implicitWidth: 208
+  implicitHeight: mediaColumn.implicitHeight
 
   property bool showDropdown: false
+  readonly property var media: MediaState.mediaData
+  readonly property bool playing: media.status === "Playing"
 
   function formatTime(us) {
     var s = Math.floor((us || 0) / 1000000)
-    var m = Math.floor(s / 60)
-    return m + ":" + String(s % 60).padStart(2, "0")
+    return Math.floor(s / 60) + ":" + String(s % 60).padStart(2, "0")
   }
 
-  Column {
+  ColumnLayout {
     id: mediaColumn
-    spacing: 10
+    width: parent.width
+    spacing: 12
 
-    Item {
-      width: 120
-      height: 20
-      anchors.horizontalCenter: parent.horizontalCenter
+    // Sampul
+    ClippingRectangle {
+      Layout.preferredWidth: 208
+      Layout.preferredHeight: 176
+      radius: Theme.radiusCard
+      color: Theme.card
 
-      MouseArea {
-        id: dropdownToggle
+      SvgIcon {
+        anchors.centerIn: parent
+        source: Icons.url("play")
+        size: 32
+        color: Theme.textFaint
+        visible: cover.status !== Image.Ready
+      }
+      Image {
+        id: cover
         anchors.fill: parent
-        cursorShape: Qt.PointingHandCursor
+        source: root.media.cover ? "file://" + root.media.cover : ""
+        fillMode: Image.PreserveAspectCrop
+        asynchronous: true
+        opacity: status === Image.Ready ? 1 : 0
+        Behavior on opacity { NumberAnimation { duration: 300 } }
+      }
+    }
+
+    // Judul dan pemutar
+    RowLayout {
+      Layout.fillWidth: true
+      spacing: 8
+      ColumnLayout {
+        Layout.fillWidth: true
+        spacing: 1
+        Text {
+          Layout.fillWidth: true
+          text: root.media.title || "No song playing"
+          color: Theme.text
+          font.family: Theme.font
+          font.pixelSize: 15
+          font.weight: Font.DemiBold
+          elide: Text.ElideRight
+        }
+        Text {
+          Layout.fillWidth: true
+          text: root.media.artist || "Unknown artist"
+          color: Theme.textMuted
+          font.family: Theme.font
+          font.pixelSize: 12
+          elide: Text.ElideRight
+        }
+      }
+      MediaButton {
+        icon: "chevron-down"
+        width: 30
+        visible: MediaState.playerList.length > 1
+        rotation: root.showDropdown ? 180 : 0
         onClicked: root.showDropdown = !root.showDropdown
-
-        Row {
-          anchors.centerIn: parent
-          spacing: 4
-
-          Text {
-            text: MediaState.mediaData.player || "No Player"
-            color: Colors.text
-            font.pixelSize: 12
-            anchors.verticalCenter: parent.verticalCenter
-          }
-
-          Text {
-            text: root.showDropdown ? " ▲" : " ▼"
-            color: Colors.outline
-            font.pixelSize: 8
-            anchors.verticalCenter: parent.verticalCenter
-          }
-        }
       }
     }
 
-    Item {
-      width: 120
-      height: 120
-      anchors.horizontalCenter: parent.horizontalCenter
+    // Progres bergelombang
+    ColumnLayout {
+      Layout.fillWidth: true
+      spacing: 2
 
-      Rectangle {
-        anchors.fill: parent
-        color: Colors.background
-        radius: 8
-        z: 0
-      }
-
-      ClippingWrapperRectangle {
-        width: 120
-        height: 120
-        radius: 8
-        z: 1
-
-        Image {
-          id: coverImage
-          width: 120
-          height: 120
-          source: MediaState.mediaData.cover ? "file://" + MediaState.mediaData.cover : ""
-          visible: MediaState.mediaData.cover !== undefined && MediaState.mediaData.cover !== ""
-          fillMode: Image.PreserveAspectCrop
-          smooth: true
-          opacity: 0
-          Behavior on opacity {
-            NumberAnimation { duration: 300; easing.type: Easing.InOutQuad }
-          }
-          onVisibleChanged: opacity = visible ? 1 : 0
-        }
-      }
-    }
-
-    Column {
-      spacing: 4
-      width: 120
-      anchors.horizontalCenter: parent.horizontalCenter
-
-      Text {
-        text: MediaState.mediaData.title || "No Song Playing"
-        color: Colors.text_variant1
-        font.pixelSize: 12
-        width: parent.width
-        elide: Text.ElideRight
-        horizontalAlignment: Text.AlignHCenter
-      }
-      Text {
-        text: MediaState.mediaData.artist || "Unknown Artist"
-        color: Colors.text
-        font.pixelSize: 10
-        width: parent.width
-        elide: Text.ElideRight
-        horizontalAlignment: Text.AlignHCenter
-      }
-      Text {
-        text: MediaState.mediaData.status || ""
-        color: MediaState.mediaData.status === "Playing"
-        ? Colors.media_status_playing
-        : Colors.media_status_other
-        font.pixelSize: 9
-        width: parent.width
-        horizontalAlignment: Text.AlignHCenter
-      }
-    }
-
-    // --- TIMER ---
-    Row {
-      anchors.horizontalCenter: parent.horizontalCenter
-      spacing: 4
-
-      Text {
-        text: root.formatTime(MediaState.mediaData.position)
-        color: Colors.text_variant1
-        font.pixelSize: 9
-      }
-      Text {
-        text: "/"
-        color: Colors.text
-        font.pixelSize: 9
-      }
-      Text {
-        text: root.formatTime(MediaState.mediaData.length)
-        color: Colors.text_variant1
-        font.pixelSize: 9
-      }
-    }
-
-    // --- PROGRESS BAR + BUTTONS ---
-    Column {
-      spacing: 4
-      anchors.horizontalCenter: parent.horizontalCenter
-
-      // --- PROGRESS BAR SINUS ---
       Item {
-        id: progressWrapper
-        width: 120
-        height: 20 
-        anchors.horizontalCenter: parent.horizontalCenter
+        Layout.fillWidth: true
+        Layout.preferredHeight: 16
 
         Rectangle {
-          id: remainingBar
-          x: waveCanvas.currentW
+          x: wave.currentW
           width: parent.width - x
-          height: 2
-          radius: 1
+          height: 3
+          radius: 1.5
           anchors.verticalCenter: parent.verticalCenter
-          color: Colors.media_progress_remaining
+          color: Theme.track
         }
 
         Canvas {
-          id: waveCanvas
+          id: wave
           anchors.fill: parent
-          antialiasing: true
-
-          property int marginLeft: 4
-          property real currentW: Math.max(marginLeft, width * progress)
+          property real currentW: Math.max(4, width * progress)
           property real phase: 0
-          property bool isPlaying: MediaState.mediaData.status === "Playing" 
-          
-          property real rawProgress: (MediaState.mediaData.length > 0) 
-            ? Math.min((MediaState.mediaData.position / MediaState.mediaData.length), 1.0) 
-            : 0 
-
-          property real progress: rawProgress
-          Behavior on progress {
-            NumberAnimation { duration: 1000; easing.type: Easing.Linear } 
-          }
-
+          property color tint: Theme.accent
+          property real progress: root.media.length > 0 ? Math.min(root.media.position / root.media.length, 1) : 0
+          Behavior on progress { NumberAnimation { duration: 1000 } }
           NumberAnimation on phase {
-            from: 0; to: Math.PI * 2
-            duration: 3000 
+            from: 0; to: Math.PI * 2; duration: 3000
             loops: Animation.Infinite
-            running: waveCanvas.isPlaying
+            running: root.playing && root.visible
           }
-
           onPhaseChanged: requestPaint()
           onProgressChanged: requestPaint()
-          onIsPlayingChanged: requestPaint()
-
+          onTintChanged: requestPaint()
+          Connections { target: root; function onPlayingChanged() { wave.requestPaint() } }
           onPaint: {
-            var ctx = getContext("2d");
-            ctx.reset();
-            
-            var w = currentW; 
-            var h = height / 2;
-            var amplitude = isPlaying ? 3 : 0; 
-            var frequency = 0.2;
-
-            ctx.beginPath();
-            ctx.lineWidth = 2.5;
-            ctx.lineCap = "round";
-            ctx.strokeStyle = Colors.media_progress_wave
-
-            ctx.moveTo(0, h); 
-
-            for (var x = 0; x <= w; x++) {
-              var fadeIn = (x < 15) ? x / 15 : 1;
-              
-              var fadeOut = (w - x < 10) ? (w - x) / 10 : 1; 
-              
-              var y = h + Math.sin(x * frequency - phase) * (amplitude * fadeIn * fadeOut);
-              ctx.lineTo(x, y);
+            var ctx = getContext("2d")
+            ctx.reset()
+            var h = height / 2, amp = root.playing ? 3 : 0
+            ctx.beginPath()
+            ctx.lineWidth = 3
+            ctx.lineCap = "round"
+            ctx.strokeStyle = tint
+            ctx.moveTo(2, h)
+            for (var x = 2; x <= currentW - 2; x++) {
+              var fade = Math.min(1, x / 15) * Math.min(1, (currentW - x) / 10)
+              ctx.lineTo(x, h + Math.sin(x * 0.2 - phase) * amp * fade)
             }
-
-            ctx.stroke();
+            ctx.stroke()
           }
         }
 
-      // Handle
         Rectangle {
           width: 4
-          height: 12
+          height: 14
           radius: 2
-          x: waveCanvas.currentW - (width / 2)
+          x: wave.currentW - 2
           anchors.verticalCenter: parent.verticalCenter
-          color: Colors.media_progress_handle
-          border.width: 1
-          border.color: "transparent"
+          color: Theme.accent
+        }
+      }
+
+      RowLayout {
+        Layout.fillWidth: true
+        Text { text: root.formatTime(root.media.position); color: Theme.textMuted; font.family: Theme.font; font.pixelSize: 11; Layout.fillWidth: true }
+        Text { text: root.formatTime(root.media.length); color: Theme.textMuted; font.family: Theme.font; font.pixelSize: 11 }
+      }
+    }
+
+    // Tombol
+    Row {
+      Layout.alignment: Qt.AlignHCenter
+      spacing: 14
+      MediaButton { icon: "skip-back"; anchors.verticalCenter: parent.verticalCenter; onClicked: MediaState.executePlayerctl("previous") }
+      MediaButton { icon: root.playing ? "pause" : "play"; primary: true; onClicked: MediaState.executePlayerctl("play-pause") }
+      MediaButton { icon: "skip-forward"; anchors.verticalCenter: parent.verticalCenter; onClicked: MediaState.executePlayerctl("next") }
+    }
+
+    // Visualisasi suara
+    Item {
+      Layout.fillWidth: true
+      Layout.preferredHeight: 26
+
+      Process {
+        running: root.visible
+        command: ["bash", Quickshell.shellDir + "/scripts/cava.sh"]
+        stdout: SplitParser {
+          onRead: data => {
+            var v = data.trim().split(";").filter(x => x !== "").map(x => parseInt(x)).filter(x => !isNaN(x))
+            if (v.length > 0) bars.levels = v
+          }
         }
       }
 
       Row {
-        spacing: 15
-        anchors.horizontalCenter: parent.horizontalCenter
-
-        MouseArea {
-          width: prevText.width
-          height: prevText.height
-          cursorShape: Qt.PointingHandCursor
-          onClicked: MediaState.executePlayerctl("previous")
-          Text {
-            id: prevText
-            text: "󰒮"
-            color: Colors.text_variant2 
-            font.pixelSize: 20
-          }
-        }
-
-        MouseArea {
-          width: playText.width
-          height: playText.height
-          cursorShape: Qt.PointingHandCursor
-          onClicked: MediaState.executePlayerctl("play-pause")
-          Text {
-            id: playText
-            text: MediaState.mediaData.status === "Playing" ? "󰏤" : "󰐊"
-            color: Colors.text_variant2 
-            font.pixelSize: 20
-          }
-        }
-
-        MouseArea {
-          width: nextText.width
-          height: nextText.height
-          cursorShape: Qt.PointingHandCursor
-          onClicked: MediaState.executePlayerctl("next")
-          Text {
-            id: nextText
-            text: "󰒭"
-            color: Colors.text_variant2 
-            font.pixelSize: 20
+        id: bars
+        property var levels: []
+        anchors.fill: parent
+        spacing: 2
+        Repeater {
+          model: bars.levels.length
+          Rectangle {
+            required property int index
+            width: Math.max(1, (bars.width - 2 * (bars.levels.length - 1)) / bars.levels.length)
+            height: Math.max(2, Math.min(100, bars.levels[index] || 0) / 100 * bars.height)
+            radius: 1
+            y: bars.height - height
+            color: Qt.alpha(Theme.accent, 0.75)
           }
         }
       }
     }
   }
 
-  // Dropdown
+  // Pilih pemutar
   Rectangle {
     visible: root.showDropdown && MediaState.playerList.length > 0
-    width: 120
-    height: MediaState.playerList.length * 24
-    color: Colors.media_dropdown_bg
-    radius: 6
-    z: 9999
-    border.color: Colors.outline_variant
+    width: 208
+    height: MediaState.playerList.length * 32 + 8
+    y: 232
+    z: 10
+    color: Theme.base
+    radius: Theme.radiusItem
+    border.color: Theme.line
     border.width: 1
-    anchors.top: mediaColumn.top
-    anchors.horizontalCenter: mediaColumn.horizontalCenter
-    anchors.topMargin: 22
 
     Column {
       anchors.fill: parent
-      anchors.margins: 2
-
+      anchors.margins: 4
       Repeater {
         model: MediaState.playerList
-
-        MouseArea {
-          width: 116
-          height: 24
-          cursorShape: Qt.PointingHandCursor
-          hoverEnabled: true
-
-          onClicked: {
-            MediaState.selectedPlayer = modelData.player
-            root.showDropdown = false
+        Rectangle {
+          required property var modelData
+          width: 200
+          height: 32
+          radius: 8
+          color: playerArea.containsMouse ? Theme.cardHover : "transparent"
+          Text {
+            anchors.verticalCenter: parent.verticalCenter
+            x: 10
+            width: 160
+            elide: Text.ElideRight
+            text: modelData.player
+            color: MediaState.selectedPlayer === modelData.player ? Theme.accent : Theme.text
+            font.family: Theme.font
+            font.pixelSize: 12
           }
-
           Rectangle {
-            anchors.fill: parent
-            color: parent.containsMouse ? Colors.media_dropdown_item_hovered : "transparent"
-            radius: 4
+            width: 7; height: 7; radius: 3.5
+            anchors.right: parent.right
+            anchors.rightMargin: 12
+            anchors.verticalCenter: parent.verticalCenter
+            color: modelData.status === "Playing" ? Theme.accent : Theme.track
           }
-
-          Row {
-            anchors.centerIn: parent
-            spacing: 6
-            Text {
-              text: modelData.player
-              color: MediaState.selectedPlayer === modelData.player
-              ? Colors.media_dropdown_player_active
-              : Colors.media_dropdown_player_inactive
-              font.pixelSize: 11
-              anchors.verticalCenter: parent.verticalCenter
-            }
-            Text {
-              text: "●"
-              color: modelData.status === "Playing"
-              ? Colors.media_dropdown_dot_playing
-              : Colors.media_dropdown_dot_stopped
-              font.pixelSize: 8
-              anchors.verticalCenter: parent.verticalCenter
+          MouseArea {
+            id: playerArea
+            anchors.fill: parent
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onClicked: {
+              MediaState.selectedPlayer = modelData.player
+              root.showDropdown = false
             }
           }
         }

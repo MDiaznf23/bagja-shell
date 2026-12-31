@@ -71,6 +71,10 @@ Singleton {
   property string batModel: ""
   property int batCapacity: 0
   property bool batCharging: false
+  property bool batFull: false
+  property int batMinutes: 0
+  property int batHealth: 0
+  property real batWatt: 0
 
   property string brightDesc: ""
   property int brightPct: 0
@@ -104,6 +108,10 @@ Singleton {
           root.batModel      = res.bat_model
           root.batCapacity   = res.bat_capacity
           root.batCharging   = res.bat_charging
+          root.batFull       = res.bat_full ?? false
+          root.batMinutes    = res.bat_minutes ?? 0
+          root.batHealth     = res.bat_health ?? 0
+          root.batWatt       = res.bat_watt ?? 0
           root.brightDesc    = res.bright_desc
           root.brightPct     = res.bright_pct
           root.volDesc       = res.vol_desc
